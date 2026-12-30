@@ -71,7 +71,7 @@ Every practitioner attempting LoRA or RL on `Qwen4-35B-A3B` hits these exact non
 
 | Step | Environment & Budget | Action | Strict `GO` / `STOP` Gate |
 |---|---|---|---|
-| **Step 1 (DONE in v3.1)** | M2 Max (`0 CU`) | Deploy `SPROUT` checkpointing + `OfficePack v3.0` (`23×` TTFT) + `ENGRAM <=512 tok` + Sovereign Advisors + live `512K` 8-Needle certification | ✅ `SPROUT` `2/6→5/6` (`6/6` retry), `OfficePack 23×`, `0 MB` swap; `512K` running live |
+| **Step 1 (DONE in v3.1)** | M2 Max (`0 CU`) | Deploy `SPROUT` checkpointing + `OfficePack v3.0` (`23×` TTFT) + `ENGRAM <=512 tok` + Sovereign Advisors + live `512K` 8-Needle certification | ✅ `SPROUT` `2/6→5/6` (`6/6` retry), `OfficePack 23×`, **`502,477`-tok 8-Needle `7/8 (87.5%)` @ `26.41 GiB` & `41.02 tok/s`**, `0.0 MB` swap! |
 | **Step 2** | Mac → Colab (`0 CU`) | Curate `1,500–2,000` decontaminated (`13-gram` vs `QG5/QG6`) `fail-to-pass + pass-to-pass` coding repos + `40%` RU/MCP replay + `MoE-Sieve` Top-25% hot-expert profile | `GO`: `>= 1,000` verified `pytest` tasks; `STOP`: `< 500` (reward-hacking risk) |
 | **Step 3** | Colab A100/G4 (`~150–250 CU`) | Native `BF16` **`OPSD`** LoRA (`r=32..64`, GDN + QSA + `MoE-Sieve Top-25%`, frozen `visual`/`indexer`/`PLE`, `adamw_torch`, `lora_merge_aware: bf16`, `<tool_call>` masking, NO SFT warmup) | `GO`: BF16 `QG6 >= +4 pp`, `0` RU/MCP regression; `STOP`: `>1` RU/MCP drop |
 | **Step 4** | Colab A100/G4 (`~200–350 CU`) | Short **`GSPO + DAPO Dynamic Sampling + BDRL (N=8)`** RLVR pilot (`0` aux loss, zero reward on `pass-to-pass` regression, multi-effort `L=8K/16K/32K`) | `GO`: held-out Terminal/SWE `>= +5 pp` AND `pass^4` drop `<= 0 pp`; `STOP`: `pass^4` drops `> 2 pp` |

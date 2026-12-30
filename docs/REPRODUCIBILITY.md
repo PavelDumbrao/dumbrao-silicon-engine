@@ -80,7 +80,7 @@ python3 engine/dse_server.py
 | `DSV41X-Sushi v2.0` `552B` `QG2 17/17` & `114K` Needle (`0.0 MB` swap) | `patches/dsv41x_sushi_v2.patch` + `profiles/` | [`results/phase8_dsv41x_552b_qg2_summary.json`](../results/phase8_dsv41x_552b_qg2_summary.json), [`results/phase9_dsv41x_552b_needle114k_summary.json`](../results/phase9_dsv41x_552b_needle114k_summary.json) |
 | `3/3` Multi-turn Coding Agents E2E (`19.4s`, `0 ₽`) | `benchmarks/test_phase16_coding_agents_e2e.py` | [`results/phase16_coding_agents_e2e.json`](../results/phase16_coding_agents_e2e.json) |
 | `SPROUT` (`2/6→5/6`, `6/6` retry), `OfficePack 23×`, Advisors & Media Proxy | `benchmarks/test_phase17_dse_v31.py` | [`results/phase17_dse_v31_cert.json`](../results/phase17_dse_v31_cert.json), [`results/phase17_cascade_verify.json`](../results/phase17_cascade_verify.json) |
-| `512K` 8-Needle Russian MRCR on `dmlx-Mixed v4` | `benchmarks/test_dmlx_mixed_512k_needle.py` | `results/phase17_512k_needle.json` *(pending live run completion)* |
+| **`502,477`-tok 8-Needle Russian MRCR** (`7/8 = 87.5%`, `41.02 tok/s`, `26.41 GiB`, `0.0 MB` swap) | `benchmarks/test_dmlx_mixed_512k_needle.py` | [`results/phase17_512k_needle.json`](../results/phase17_512k_needle.json) |
 
 ---
 

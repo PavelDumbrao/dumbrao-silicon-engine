@@ -78,7 +78,7 @@ DMLX_MIXED_MODEL_DIR = os.environ.get("DSE_DMLX_MODEL_DIR", str(MODELS_DIR / "dm
 DMLX_Q4_FALLBACK_DIR = str(MODELS_DIR / "dmlx-models" / "Qwen4-35B-A3B-Unbound-Q4g64")
 DMLX_MODEL_DIR = DMLX_MIXED_MODEL_DIR if Path(DMLX_MIXED_MODEL_DIR, "config.json").exists() else DMLX_Q4_FALLBACK_DIR
 DSE_VERSION = "dumbrao-silicon-engine-v3.1"
-DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "229376")
+DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
 

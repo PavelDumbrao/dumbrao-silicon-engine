@@ -1,0 +1,32 @@
+{
+  "model": "<DSE_HOME>/Models/dmlx-models/Qwen4-35B-A3B-Unbound-dmlx-Mixed",
+  "dflash_dir": "<DSE_HOME>/Models/omlx-models/Qwen4-35B-A3B-Dflash2-Pavel-v2",
+  "hardware": "MacBook Pro 14 Apple M2 Max (applegpu_g14s, 30 GPU, 400 GB/s, Metal 3, NO NAX, 64 GiB UMA)",
+  "max_kv_size": 524288,
+  "kv_quant": "hadamard_q8",
+  "qsa_topk": 2048,
+  "prefix_cache_mb": 4096,
+  "load_s": 3.54,
+  "rss_idle_gb": 20.95,
+  "rss_peak_gb": 26.41,
+  "kv_memory_delta_gb": 5.46,
+  "swap_delta_mb": 0.0,
+  "cold": {
+    "prompt_tokens": 502477,
+    "completion_tokens": 320,
+    "needles_depths_pct": [10, 22, 35, 48, 62, 75, 88, 96],
+    "recall": "7/8",
+    "recall_pct": 87.5,
+    "ttft_s": 1394.47,
+    "prefill_ms": 1394433.2,
+    "decode_ms": 7775.9,
+    "prefill_tps": 360.3,
+    "decode_tps": 41.02,
+    "draft_kv_tax_observed": false,
+    "l2_nvme_snapshot_logged": "saved L2 NVMe prefix snapshot (502477 tokens, extra=334 MiB)"
+  },
+  "warm_followup_finding": {
+    "status": "cache_miss_re_prefill_with_4gb_prefix_budget",
+    "note": "Request 2 missed L2 prefix cache under --prefix-cache-mb 4096 (502K Hadamard-Q8 KV ~5.46 GiB + 334 MiB GDN > 4 GiB budget) and cleanly reused the allocated 26.48 GiB PagedKvStore at 0.0 MB swap to re-prefill. Increase --prefix-cache-mb to 8192 for warm multi-turn caching at 512K."
+  }
+}
