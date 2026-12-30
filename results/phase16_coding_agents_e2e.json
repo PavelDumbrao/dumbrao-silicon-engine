@@ -1,0 +1,55 @@
+{
+  "api_cost_rub": 0.0,
+  "passed": 3,
+  "total": 3,
+  "all_unittest_discover_pass": true,
+  "swap_delta_mb": 0.0,
+  "git_diff_stat": "cache_store.py | 18 ++++++++++--------\n cli_diff.py    | 19 +++++++++++++++++--\n rate_guard.py  | 21 +++++++++++++++++----\n 3 files changed, 44 insertions(+), 14 deletions(-)",
+  "tasks": [
+    {
+      "task_id": "e2e_1_bugfix_ttl_lru",
+      "protocol": "anthropic-/v1/messages",
+      "pass": true,
+      "turns": 4,
+      "tool_calls": 4,
+      "output_tokens": 418,
+      "wall_s": 6.56,
+      "git_diff_stat": "cache_store.py | 18 ++++++++++--------\n 1 file changed, 10 insertions(+), 8 deletions(-)",
+      "test_tail": [
+        "Ran 3 tests in 0.000s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "task_id": "e2e_2_feature_sliding_window",
+      "protocol": "anthropic-/v1/messages",
+      "pass": true,
+      "turns": 4,
+      "tool_calls": 4,
+      "output_tokens": 405,
+      "wall_s": 6.32,
+      "git_diff_stat": "cache_store.py | 18 ++++++++++--------\n rate_guard.py  | 21 +++++++++++++++++----\n 2 files changed, 27 insertions(+), 12 deletions(-)",
+      "test_tail": [
+        "Ran 1 test in 0.000s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "task_id": "e2e_3_cli_markdown_diff",
+      "protocol": "anthropic-/v1/messages",
+      "pass": true,
+      "turns": 4,
+      "tool_calls": 4,
+      "output_tokens": 376,
+      "wall_s": 6.51,
+      "git_diff_stat": "cache_store.py | 18 ++++++++++--------\n cli_diff.py    | 19 +++++++++++++++++--\n rate_guard.py  | 21 +++++++++++++++++----\n 3 files changed, 44 insertions(+), 14 deletions(-)",
+      "test_tail": [
+        "Ran 1 test in 0.000s",
+        "",
+        "OK"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "verdict": "REVIEW_OR_KEEP_V1",
+  "exact_greedy_match": "2/20",
+  "mismatches": [
+    {
+      "id": "ru_1",
+      "len_a": 884,
+      "len_b": 882
+    },
+    {
+      "id": "ru_2",
+      "len_a": 806,
+      "len_b": 821
+    },
+    {
+      "id": "ru_3",
+      "len_a": 817,
+      "len_b": 840
+    },
+    {
+      "id": "ru_4",
+      "len_a": 810,
+      "len_b": 835
+    },
+    {
+      "id": "ru_5",
+      "len_a": 716,
+      "len_b": 707
+    },
+    {
+      "id": "ru_6",
+      "len_a": 985,
+      "len_b": 887
+    },
+    {
+      "id": "ru_7",
+      "len_a": 749,
+      "len_b": 744
+    },
+    {
+      "id": "ru_8",
+      "len_a": 818,
+      "len_b": 789
+    },
+    {
+      "id": "code_1",
+      "len_a": 1099,
+      "len_b": 1095
+    },
+    {
+      "id": "code_2",
+      "len_a": 1163,
+      "len_b": 1047
+    },
+    {
+      "id": "code_3",
+      "len_a": 1006,
+      "len_b": 1014
+    },
+    {
+      "id": "code_4",
+      "len_a": 1359,
+      "len_b": 1367
+    },
+    {
+      "id": "code_5",
+      "len_a": 992,
+      "len_b": 957
+    },
+    {
+      "id": "code_6",
+      "len_a": 1115,
+      "len_b": 949
+    },
+    {
+      "id": "json_1",
+      "len_a": 346,
+      "len_b": 344
+    },
+    {
+      "id": "json_3",
+      "len_a": 330,
+      "len_b": 383
+    },
+    {
+      "id": "json_4",
+      "len_a": 719,
+      "len_b": 718
+    },
+    {
+      "id": "logic_1",
+      "len_a": 565,
+      "len_b": 553
+    }
+  ],
+  "overall_delta_pct": 16.03,
+  "domain_delta_pct": {
+    "code": -0.31,
+    "json": 8.38,
+    "logic": 35.12,
+    "ru": -2.71
+  },
+  "v1": {
+    "name": "v1_incumbent",
+    "drafter": "<DSE_HOME>/Models/omlx-models/Qwen4-35B-A3B-Dflash2-Pavel-v1",
+    "load_s": 4.89,
+    "rss_gb": 21.29,
+    "swap_delta_mb": -16.0,
+    "overall_med_tps": 49.16,
+    "overall_mean_tps": 50.68,
+    "by_domain_med_tps": {
+      "code": 67.98,
+      "json": 57.77,
+      "logic": 45.22,
+      "ru": 33.89
+    }
+  },
+  "v2": {
+    "name": "v2_challenger",
+    "drafter": "<DSE_HOME>/Models/omlx-models/Qwen4-35B-A3B-Dflash2-Pavel-v2",
+    "load_s": 3.65,
+    "rss_gb": 21.29,
+    "swap_delta_mb": 0.0,
+    "overall_med_tps": 57.04,
+    "overall_mean_tps": 53.27,
+    "by_domain_med_tps": {
+      "code": 67.77,
+      "json": 62.61,
+      "logic": 61.1,
+      "ru": 32.97
+    }
+  }
+}

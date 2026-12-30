@@ -1,0 +1,446 @@
+diff --git a/src/metal_infer/qwen4_verify.zig b/src/metal_infer/qwen4_verify.zig
+index d8eb21d..44aa825 100644
+--- a/src/metal_infer/qwen4_verify.zig
++++ b/src/metal_infer/qwen4_verify.zig
+@@ -442,6 +442,12 @@ const Qwen4EngineImpl = struct {
+     p_hc_gate_mix: ?*anyopaque = null,
+     p_sg8_qmm: ?*anyopaque = null,
+     p_qmv_1row: ?*anyopaque = null,
++    p_q8_qmv_1row: ?*anyopaque = null,
++    p_q8_qmm_m8: ?*anyopaque = null,
++    p_q8_qmm_m8_wk8: ?*anyopaque = null,
++    p_q8_qmm_m16: ?*anyopaque = null,
++    p_q8_qmm_m16_wk8: ?*anyopaque = null,
++    p_q8_qmm_m32: ?*anyopaque = null,
+     p_gdn_conv_norm_tree: ?*anyopaque = null,
+     p_gdn_wide_tree: ?*anyopaque = null,
+     p_gdn_wide_chain: ?*anyopaque = null,
+@@ -746,6 +752,24 @@ fn encQmmPrefill(e: *Qwen4EngineImpl, enc: *anyopaque, ec: *shim.EncoderCache, x
+ fn encQmmPrefillOff(e: *Qwen4EngineImpl, enc: *anyopaque, ec: *shim.EncoderCache, x_buf: ?*anyopaque, x_off: usize, q4: *const vc.Q4Buf, out_buf: ?*anyopaque, out_off: usize, M: u32) void {
+     const K: u32 = @intCast(q4.k);
+     const N: u32 = @intCast(q4.n);
++    if (q4.bits == 8) {
++        if (M == 1 and e.p_q8_qmv_1row != null and (K & 63) == 0) {
++            vc.CmdEncoder.init(enc, ec).runTg(e.p_q8_qmv_1row, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), K, N }, .{ (N + 15) / 16, 1, 1 }, .{ 128, 1, 1 });
++            return;
++        }
++        if (M <= 8) {
++            const use_wk8 = (K >= 1024 and e.p_q8_qmm_m8_wk8 != null);
++            vc.CmdEncoder.init(enc, ec).runTg(if (use_wk8) e.p_q8_qmm_m8_wk8 else e.p_q8_qmm_m8, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 31) / 32, 1, 1 }, .{ if (use_wk8) 256 else 128, 1, 1 });
++            return;
++        }
++        if (M <= 16) {
++            const use_wk8 = (K >= 1024 and e.p_q8_qmm_m16_wk8 != null);
++            vc.CmdEncoder.init(enc, ec).runTg(if (use_wk8) e.p_q8_qmm_m16_wk8 else e.p_q8_qmm_m16, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 15) / 16, 1, 1 }, .{ if (use_wk8) 256 else 128, 1, 1 });
++            return;
++        }
++        vc.CmdEncoder.init(enc, ec).runTg(e.p_q8_qmm_m32, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 15) / 16, (M + 31) >> 5, 1 }, .{ 128, 1, 1 });
++        return;
++    }
+     if (M == 1 and e.p_qmv_1row != null and (K & 63) == 0) {
+         vc.CmdEncoder.init(enc, ec).runTg(e.p_qmv_1row, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), K, N }, .{ (N + 15) / 16, 1, 1 }, .{ 128, 1, 1 });
+         return;
+@@ -1137,6 +1161,12 @@ pub export fn qwen4_native_create(desc_opt: ?*const Qwen4ModelDesc) callconv(.c)
+         .{ .field = "p_hc_gate_mix", .kernel = "q4_hc_gate_mix" },
+         .{ .field = "p_sg8_qmm", .kernel = "q4_sg8_qmm_ct2_nsg8" },
+         .{ .field = "p_qmv_1row", .kernel = "q4_qmv_1row", .required = false },
++        .{ .field = "p_q8_qmv_1row", .kernel = "q8_qmv_1row", .required = false },
++        .{ .field = "p_q8_qmm_m8", .kernel = "q8_qmm_m8", .required = false },
++        .{ .field = "p_q8_qmm_m8_wk8", .kernel = "q8_qmm_m8_wk8", .required = false },
++        .{ .field = "p_q8_qmm_m16", .kernel = "q8_qmm_m16", .required = false },
++        .{ .field = "p_q8_qmm_m16_wk8", .kernel = "q8_qmm_m16_wk8", .required = false },
++        .{ .field = "p_q8_qmm_m32", .kernel = "q8_qmm_m32", .required = false },
+         .{ .field = "p_gdn_conv_norm_tree", .kernel = "q4_gdn_conv_silu_norm_tree" },
+         .{ .field = "p_gdn_wide_tree", .kernel = "q4_gdn_wide_tree" },
+         .{ .field = "p_gdn_wide_chain", .kernel = "q4_gdn_wide_chain" },
+@@ -1294,6 +1324,25 @@ pub export fn qwen4_native_create(desc_opt: ?*const Qwen4ModelDesc) callconv(.c)
+     }
+     e.num_gdn = ng;
+     e.num_full = nf;
++    {
++        var q8_cnt: u32 = 0;
++        if (e.ple.key_proj.bits == 8) q8_cnt += 1;
++        if (e.ple.value_proj.bits == 8) q8_cnt += 1;
++        for (e.layers[@intCast(desc.start_layer)..@intCast(desc.num_layers)]) |*lb| {
++            if (lb.is_full == 0) {
++                if (lb.gdn_in_all.bits == 8) q8_cnt += 1;
++                if (lb.gdn_out_proj.bits == 8) q8_cnt += 1;
++            } else {
++                if (lb.full_qkv_idx.bits == 8) q8_cnt += 1;
++                if (lb.full_o_proj.bits == 8) q8_cnt += 1;
++            }
++            if (lb.sh_gate_up.bits == 8) q8_cnt += 1;
++            if (lb.sh_down.bits == 8) q8_cnt += 1;
++        }
++        if (q8_cnt > 0) {
++            std.log.info("[qwen4_mixed] active Q8_G64 dense projections: {d} matrices (M1/M8/M16/M32 Metal Q8 dispatch enabled)", .{q8_cnt});
++        }
++    }
+ 
+     const vocab_u: usize = @intCast(e.vocab_size);
+     const n_topk_u: usize = @intCast(e.n_topk_blocks);
+diff --git a/src/metal_infer/shaders/qwen4_verify.metal b/src/metal_infer/shaders/qwen4_verify.metal
+index 60cdafa..2539b16 100644
+--- a/src/metal_infer/shaders/qwen4_verify.metal
++++ b/src/metal_infer/shaders/qwen4_verify.metal
+@@ -442,6 +442,258 @@ template [[host_name("q4_qmm_tile40")]] kernel void q4_qmm_tile_tpl<5, 1, true,
+     const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
+     device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
+ 
++// 3b. DSE v3.0 Mixed-Bit Q8_G64 QMV (M == 1) & MMA QMM tiles (M <= 8, <= 16, > 16 prefill)
++kernel void q8_qmv_1row(
++    const device bfloat* x [[buffer(0)]],
++    const device uchar* w [[buffer(1)]],
++    const device bfloat* sc [[buffer(2)]],
++    const device bfloat* bs [[buffer(3)]],
++    device bfloat* out [[buffer(4)]],
++    constant uint& K [[buffer(5)]],
++    constant uint& N [[buffer(6)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint sg = tid3.x >> 5u;
++    const uint lane = tid3.x & 31u;
++    const uint col_base = tgid.x * 16u + sg * 4u;
++    if (col_base >= N) return;
++
++    const uint num_groups = K >> 6u;
++    const uint g_off = lane >> 1u;
++    const uint half_in_g = lane & 1u;
++
++    const uint c0 = col_base;
++    const uint c1 = min(col_base + 1u, N - 1u);
++    const uint c2 = min(col_base + 2u, N - 1u);
++    const uint c3 = min(col_base + 3u, N - 1u);
++
++    const device uchar4* w0 = (const device uchar4*)(w + (size_t)c0 * K);
++    const device uchar4* w1 = (const device uchar4*)(w + (size_t)c1 * K);
++    const device uchar4* w2 = (const device uchar4*)(w + (size_t)c2 * K);
++    const device uchar4* w3 = (const device uchar4*)(w + (size_t)c3 * K);
++
++    const device bfloat* sc0 = sc + (size_t)c0 * num_groups;
++    const device bfloat* sc1 = sc + (size_t)c1 * num_groups;
++    const device bfloat* sc2 = sc + (size_t)c2 * num_groups;
++    const device bfloat* sc3 = sc + (size_t)c3 * num_groups;
++
++    const device bfloat* bs0 = bs + (size_t)c0 * num_groups;
++    const device bfloat* bs1 = bs + (size_t)c1 * num_groups;
++    const device bfloat* bs2 = bs + (size_t)c2 * num_groups;
++    const device bfloat* bs3 = bs + (size_t)c3 * num_groups;
++
++    float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
++    for (uint g = g_off; g < num_groups; g += 16u) {
++        const size_t wi = (size_t)g * 16u + (size_t)half_in_g * 8u;
++        const device bfloat4* xp = (const device bfloat4*)(x + (size_t)g * 64u + (size_t)half_in_g * 32u);
++        const float4 a0 = float4(xp[0]), a1 = float4(xp[1]), a2 = float4(xp[2]), a3 = float4(xp[3]);
++        const float4 a4 = float4(xp[4]), a5 = float4(xp[5]), a6 = float4(xp[6]), a7 = float4(xp[7]);
++        const float4 xs = ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
++        const float xsum = (xs.x + xs.y) + (xs.z + xs.w);
++
++        #define DSE_Q8_DOT32(WP) ( \
++            dot(float4((WP)[0]), a0) + dot(float4((WP)[1]), a1) + dot(float4((WP)[2]), a2) + dot(float4((WP)[3]), a3) + \
++            dot(float4((WP)[4]), a4) + dot(float4((WP)[5]), a5) + dot(float4((WP)[6]), a6) + dot(float4((WP)[7]), a7))
++        acc0 += float(sc0[g]) * DSE_Q8_DOT32(w0 + wi) + float(bs0[g]) * xsum;
++        acc1 += float(sc1[g]) * DSE_Q8_DOT32(w1 + wi) + float(bs1[g]) * xsum;
++        acc2 += float(sc2[g]) * DSE_Q8_DOT32(w2 + wi) + float(bs2[g]) * xsum;
++        acc3 += float(sc3[g]) * DSE_Q8_DOT32(w3 + wi) + float(bs3[g]) * xsum;
++        #undef DSE_Q8_DOT32
++    }
++    acc0 = simd_sum(acc0);
++    acc1 = simd_sum(acc1);
++    acc2 = simd_sum(acc2);
++    acc3 = simd_sum(acc3);
++    if (lane == 0u) {
++        out[c0] = bfloat(acc0);
++        if (col_base + 1u < N) out[c1] = bfloat(acc1);
++        if (col_base + 2u < N) out[c2] = bfloat(acc2);
++        if (col_base + 3u < N) out[c3] = bfloat(acc3);
++    }
++}
++
++// Native Apple8 FP16-MMA affine Q8_G64 step (10-bit mantissa preserves all 8 weight bits & runs full HW FP16 MMA!)
++// Uses exact IEEE-754 half bias-trick: (q | 0x6400) - 1024.0h == float(q) for all q in 0..255.
++#define DSE_Q8_HALF_MMA_STEP(ACC, WLO, WHI, SC, BS, XA0, XA1, XB0, XB1) do { \
++    const half2 _sc = half2(SC); \
++    const half2 _bs = half2(BS); \
++    _Pragma("unroll") \
++    for (int g = 0; g < 4; ++g) { \
++        const uint ql = WLO[g]; \
++        const uint qh = WHI[g]; \
++        _Pragma("unroll") \
++        for (int i = 0; i < 4; ++i) { \
++            const int f = g * 4 + i; \
++            const uint pr = (((ql >> (8 * i)) & 0xFFu) | (((qh >> (8 * i)) & 0xFFu) << 16)) | 0x64006400u; \
++            const half2 hv = as_type<half2>(pr) - half2(1024.0h); \
++            const half2 dv = fma(hv, _sc, _bs); \
++            simdgroup_matrix<half, 8, 8> ma, mb; \
++            ma.thread_elements()[0] = dv.x; \
++            ma.thread_elements()[1] = dv.y; \
++            mb.thread_elements()[0] = (f < 8) ? XA0[f & 7] : XB0[f & 7]; \
++            mb.thread_elements()[1] = (f < 8) ? XA1[f & 7] : XB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACC, ma, mb, ACC); \
++        } \
++    } \
++} while (0)
++
++#define DSE_Q8_HALF_MMA_STEP_M16(ACCA, ACCB, WLO, WHI, SC, BS, XA0, XA1, XB0, XB1, YA0, YA1, YB0, YB1) do { \
++    const half2 _sc = half2(SC); \
++    const half2 _bs = half2(BS); \
++    _Pragma("unroll") \
++    for (int g = 0; g < 4; ++g) { \
++        const uint ql = WLO[g]; \
++        const uint qh = WHI[g]; \
++        _Pragma("unroll") \
++        for (int i = 0; i < 4; ++i) { \
++            const int f = g * 4 + i; \
++            const uint pr = (((ql >> (8 * i)) & 0xFFu) | (((qh >> (8 * i)) & 0xFFu) << 16)) | 0x64006400u; \
++            const half2 hv = as_type<half2>(pr) - half2(1024.0h); \
++            const half2 dv = fma(hv, _sc, _bs); \
++            simdgroup_matrix<half, 8, 8> ma, mba, mbb; \
++            ma.thread_elements()[0] = dv.x; \
++            ma.thread_elements()[1] = dv.y; \
++            mba.thread_elements()[0] = (f < 8) ? XA0[f & 7] : XB0[f & 7]; \
++            mba.thread_elements()[1] = (f < 8) ? XA1[f & 7] : XB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACCA, ma, mba, ACCA); \
++            mbb.thread_elements()[0] = (f < 8) ? YA0[f & 7] : YB0[f & 7]; \
++            mbb.thread_elements()[1] = (f < 8) ? YA1[f & 7] : YB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACCB, ma, mbb, ACCB); \
++        } \
++    } \
++} while (0)
++
++template <int WK, int MT, int NT>
++kernel void q8_qmm_tile_tpl(
++    const device bfloat* x [[buffer(0)]],
++    const device uchar* w_bytes [[buffer(1)]],
++    const device bfloat* scales [[buffer(2)]],
++    const device bfloat* biases [[buffer(3)]],
++    device bfloat* y [[buffer(4)]],
++    constant uint& M_u [[buffer(5)]],
++    constant uint& K_u [[buffer(6)]],
++    constant uint& N_u [[buffer(7)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    constexpr int BK = 128, BN = NT * 8, TN = MT * NT;
++    const int M = int(M_u), K = int(K_u), N = int(N_u);
++    const long row_bytes = long(K);
++    const int groups = K >> 6;
++    const int m_base = int(tgid.y) * (MT * 8);
++    const int M_tile = min(M - m_base, MT * 8);
++    if (M_tile <= 0) return;
++
++    const uint sgid = tid3.x >> 5u;
++    const uint lane = tid3.x & 31u;
++    const uint fm = dmlx_mma_fm(lane), fn_ = dmlx_mma_fn(lane);
++    const long loc_col = long(tgid.x) * BN;
++    const device uchar* wb = w_bytes + 16L * long(fn_);
++    const device bfloat* x_base = x + long(m_base) * long(K) + 16 * int(fm);
++    const int g_off = int(fn_) >> 2;
++
++    long cols[NT];
++    #pragma unroll
++    for (int n = 0; n < NT; ++n) {
++        cols[n] = min(loc_col + long(n * 8) + long(fm), long(N - 1));
++    }
++
++    simdgroup_matrix<float, 8, 8> acc[MT][NT];
++    #pragma unroll
++    for (int m = 0; m < MT; ++m)
++        #pragma unroll
++        for (int n = 0; n < NT; ++n) acc[m][n] = simdgroup_matrix<float, 8, 8>(0.0f);
++
++    for (int k = int(sgid) * BK; k < K; k += WK * BK) {
++        const int kg = k >> 6;
++        uint4 wl[NT], wh[NT];
++        float sc[NT], bs[NT];
++        #pragma unroll
++        for (int n = 0; n < NT; ++n) {
++            wl[n] = *((const device uint4*)(wb + cols[n] * row_bytes + k));
++            wh[n] = *((const device uint4*)(wb + cols[n] * row_bytes + k + 16));
++            sc[n] = float(scales[cols[n] * groups + g_off + kg]);
++            bs[n] = float(biases[cols[n] * groups + g_off + kg]);
++        }
++        #pragma unroll
++        for (int m = 0; m + 1 < MT; m += 2) {
++            const int ra0 = min(int(fn_) + m * 8, M_tile - 1), ra1 = min(int(fn_) + m * 8 + 1, M_tile - 1);
++            const int rb0 = min(int(fn_) + (m + 1) * 8, M_tile - 1), rb1 = min(int(fn_) + (m + 1) * 8 + 1, M_tile - 1);
++            const vec<bfloat, 8> xa0 = *((const device vec<bfloat, 8>*)(x_base + long(ra0) * K + k));
++            const vec<bfloat, 8> xb0 = *((const device vec<bfloat, 8>*)(x_base + long(ra0) * K + k + 8));
++            const vec<bfloat, 8> xa1 = *((const device vec<bfloat, 8>*)(x_base + long(ra1) * K + k));
++            const vec<bfloat, 8> xb1 = *((const device vec<bfloat, 8>*)(x_base + long(ra1) * K + k + 8));
++            const vec<bfloat, 8> ya0 = *((const device vec<bfloat, 8>*)(x_base + long(rb0) * K + k));
++            const vec<bfloat, 8> yb0 = *((const device vec<bfloat, 8>*)(x_base + long(rb0) * K + k + 8));
++            const vec<bfloat, 8> ya1 = *((const device vec<bfloat, 8>*)(x_base + long(rb1) * K + k));
++            const vec<bfloat, 8> yb1 = *((const device vec<bfloat, 8>*)(x_base + long(rb1) * K + k + 8));
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                DMLX_Q8_BF16_MMA_STEP_M16(acc[m][n], acc[m + 1][n], wl[n], wh[n], sc[n], bs[n], xa0, xa1, xb0, xb1, ya0, ya1, yb0, yb1);
++        }
++        if ((MT & 1) != 0) {
++            constexpr int m = MT - 1;
++            const int r0 = min(int(fn_) + m * 8, M_tile - 1), r1 = min(int(fn_) + m * 8 + 1, M_tile - 1);
++            const vec<bfloat, 8> xa0 = *((const device vec<bfloat, 8>*)(x_base + long(r0) * K + k));
++            const vec<bfloat, 8> xb0 = *((const device vec<bfloat, 8>*)(x_base + long(r0) * K + k + 8));
++            const vec<bfloat, 8> xa1 = *((const device vec<bfloat, 8>*)(x_base + long(r1) * K + k));
++            const vec<bfloat, 8> xb1 = *((const device vec<bfloat, 8>*)(x_base + long(r1) * K + k + 8));
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                DMLX_Q8_BF16_MMA_STEP(acc[m][n], wl[n], wh[n], sc[n], bs[n], xa0, xa1, xb0, xb1);
++        }
++    }
++
++    threadgroup float2 part[(WK - 1) * TN * 32];
++    if (sgid > 0u) {
++        const int base = (int(sgid) - 1) * TN;
++        #pragma unroll
++        for (int m = 0; m < MT; ++m)
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                part[(base + m * NT + n) * 32 + int(lane)] = float2(acc[m][n].thread_elements()[0], acc[m][n].thread_elements()[1]);
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (sgid == 0u) {
++        y += long(m_base) * long(N);
++        #pragma unroll
++        for (int m = 0; m < MT; ++m) {
++            const int rm = int(fn_) + m * 8;
++            const bool ok0 = rm < M_tile, ok1 = (rm + 1) < M_tile;
++            const long base0 = long(rm) * long(N);
++            const long base1 = (long(rm) + 1) * long(N);
++            #pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                float2 t = float2(acc[m][n].thread_elements()[0], acc[m][n].thread_elements()[1]);
++                #pragma unroll
++                for (int wk = 0; wk < WK - 1; ++wk) t += part[(wk * TN + m * NT + n) * 32 + int(lane)];
++                const long y_col = loc_col + long(n * 8) + long(fm);
++                if (y_col < N) {
++                    if (ok0) y[base0 + y_col] = bfloat(t.x);
++                    if (ok1) y[base1 + y_col] = bfloat(t.y);
++                }
++            }
++        }
++    }
++}
++
++template [[host_name("q8_qmm_m8")]] kernel void q8_qmm_tile_tpl<4, 1, 4>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m8_wk8")]] kernel void q8_qmm_tile_tpl<8, 1, 4>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m16")]] kernel void q8_qmm_tile_tpl<4, 2, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m16_wk8")]] kernel void q8_qmm_tile_tpl<8, 2, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m32")]] kernel void q8_qmm_tile_tpl<4, 4, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++
+ // ---------------------------------------------------------------------------
+ // 4. GDN Tree Front + Wide Tree/Chain Scans + OutGate + Conv Commit
+ // ---------------------------------------------------------------------------
+diff --git a/src/metal_infer/verify_common.zig b/src/metal_infer/verify_common.zig
+index d37aae3..e033d49 100644
+--- a/src/metal_infer/verify_common.zig
++++ b/src/metal_infer/verify_common.zig
+@@ -95,6 +95,7 @@ pub const Q4Buf = struct {
+     biases: BufSlice = .{},
+     k: i32 = 0,
+     n: i32 = 0,
++    bits: u8 = 4,
+ 
+     pub fn isValid(self: *const Q4Buf) bool {
+         return self.w.buf != null and self.scales.buf != null and self.biases.buf != null;
+@@ -106,6 +107,7 @@ pub const Q4Buf = struct {
+         self.biases.deinit();
+         self.k = 0;
+         self.n = 0;
++        self.bits = 4;
+     }
+ };
+ 
+@@ -317,12 +319,14 @@ pub fn wrapQ4(
+     n: i32,
+     res: ?*ResidencyList,
+ ) Q4Buf {
++    const detected_bits: u8 = if (k > 0 and n > 0 and w_nbytes == @as(usize, @intCast(n)) * @as(usize, @intCast(k))) 8 else 4;
+     return .{
+         .w = wrapPtr(dev, w_ptr, w_nbytes, res),
+         .scales = wrapPtr(dev, s_ptr, s_nbytes, res),
+         .biases = wrapPtr(dev, b_ptr, b_nbytes, res),
+         .k = k,
+         .n = n,
++        .bits = detected_bits,
+     };
+ }
+ 
+diff --git a/src/models/common/native_weights.zig b/src/models/common/native_weights.zig
+index fa57e00..814fac8 100644
+--- a/src/models/common/native_weights.zig
++++ b/src/models/common/native_weights.zig
+@@ -936,9 +936,9 @@ pub fn loadRawQ4(
+     const outer: u64 = if (w_info.shape.len == 3) w_info.shape[0] else 1;
+     const rows = w_info.shape[w_info.shape.len - 2];
+     const cols_packed = w_info.shape[w_info.shape.len - 1];
+-    if (outer == 0 or rows != nu or cols_packed != ku / 8) return error.WeightShapeMismatch;
++    if (outer == 0 or rows != nu or (cols_packed != ku / 8 and cols_packed != ku / 4)) return error.WeightShapeMismatch;
+     const outer_rows = std.math.mul(u64, outer, nu) catch return error.WeightShapeMismatch;
+-    const exp_w = std.math.mul(u64, std.math.mul(u64, outer_rows, ku / 8) catch return error.WeightShapeMismatch, @sizeOf(u32)) catch return error.WeightShapeMismatch;
++    const exp_w = std.math.mul(u64, std.math.mul(u64, outer_rows, cols_packed) catch return error.WeightShapeMismatch, @sizeOf(u32)) catch return error.WeightShapeMismatch;
+     const exp_sb = std.math.mul(u64, std.math.mul(u64, outer_rows, ku / 64) catch return error.WeightShapeMismatch, @sizeOf(u16)) catch return error.WeightShapeMismatch;
+     if (w_info.data_len != exp_w) return error.WeightShapeMismatch;
+ 
+@@ -976,10 +976,10 @@ pub fn loadConcatQ4Padded(
+     var total_n: usize = 0;
+     var k: i32 = 0;
+     for (bases, 0..) |base, i| {
+-        const wn = try std.fmt.bufPrint(&names_buf[i], "{s}{s}.weight", .{ pfx, base });
+-        const wi = idx.get(wn) orelse return error.TensorNotFound;
+-        if (i == 0) k = @intCast(wi.shape[1] * 8);
+-        total_n += @intCast(wi.shape[0]);
++        const sn = try std.fmt.bufPrint(&names_buf[i], "{s}{s}.scales", .{ pfx, base });
++        const si = idx.get(sn) orelse return error.TensorNotFound;
++        if (i == 0) k = @intCast(si.shape[1] * 64);
++        total_n += @intCast(si.shape[0]);
+     }
+     const final_n = @max(pad_rows, total_n);
+     var q: Q4Type = .{ .k = k, .n = @intCast(final_n) };
+diff --git a/src/models/qwen4/native_runner.zig b/src/models/qwen4/native_runner.zig
+index f382ccd..ebe3eed 100644
+--- a/src/models/qwen4/native_runner.zig
++++ b/src/models/qwen4/native_runner.zig
+@@ -521,6 +521,12 @@ pub const Qwen4NativeRunner = struct {
+         self.ane_inited = true;
+         if (!runtime_config.aneEnabledForModel(@intCast(self.weights.cfg.num_experts), self.rt.hasNax())) return;
+         if (self.weights.layers.len != 40 or self.weights.cfg.hidden_size != qwen4_ane_mod.hidden) return;
++        // Mixed Q8_G64 dense projections use native Metal Q8 prefill (ANE stage kernel assumes Q4).
++        const sh0 = &self.weights.layers[0].moe.sh_gate_up;
++        if (sh0.w.nbytes() == @as(usize, @intCast(sh0.n)) * @as(usize, @intCast(sh0.k))) {
++            std.log.info("[qwen4_native] Q8_G64 mixed dense projections active; using native Metal Q8 prefill (skipping Q4 ANE)", .{});
++            return;
++        }
+ 
+         var in_views: [40]qwen38_nv.Qwen38Q4View = undefined;
+         var out_views: [40]qwen38_nv.Qwen38Q4View = undefined;
+diff --git a/src/models/qwen4/native_weights.zig b/src/models/qwen4/native_weights.zig
+index 93658f1..cdfb94e 100644
+--- a/src/models/qwen4/native_weights.zig
++++ b/src/models/qwen4/native_weights.zig
+@@ -471,10 +471,10 @@ fn loadQ4(rt: *MetalRuntime, idx: *const TensorIndex, pool: *FdPool, pfx: []cons
+     var sb: [256]u8 = undefined;
+     var wb: [256]u8 = undefined;
+     const stem = try std.fmt.bufPrint(&sb, "{s}{s}", .{ pfx, base });
+-    const winfo = idx.get(try std.fmt.bufPrint(&wb, "{s}.weight", .{stem})) orelse return error.TensorNotFound;
+-    if (winfo.shape.len < 2) return error.InvalidWeightShape;
+-    const n: i32 = @intCast(winfo.shape[winfo.shape.len - 2]);
+-    const k: i32 = @intCast(winfo.shape[winfo.shape.len - 1] * 8);
++    const sinfo = idx.get(try std.fmt.bufPrint(&wb, "{s}.scales", .{stem})) orelse return error.TensorNotFound;
++    if (sinfo.shape.len < 2) return error.InvalidWeightShape;
++    const n: i32 = @intCast(sinfo.shape[sinfo.shape.len - 2]);
++    const k: i32 = @intCast(sinfo.shape[sinfo.shape.len - 1] * 64);
+     return nw.loadRawQ4(NativeQ4, rt, idx, pool, stem, k, n) catch |err|
+         if (err == error.MissingTensor) error.TensorNotFound else err;
+ }

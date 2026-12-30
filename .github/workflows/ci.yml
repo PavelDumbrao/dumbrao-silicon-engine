@@ -1,0 +1,31 @@
+name: DSE Clean-Room CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax-check all Python modules, scripts, and benchmarks
+        run: |
+          python3 -m py_compile engine/dse_server.py engine/dse_v2/*.py scripts/*.py benchmarks/*.py
+
+      - name: Verify local Markdown links and zero private hostnames
+        run: |
+          python3 benchmarks/verify_oss_repo.py

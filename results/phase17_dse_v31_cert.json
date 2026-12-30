@@ -1,0 +1,115 @@
+{
+  "ts": "2026-12-30 19:52:24",
+  "office_and_engram": {
+    "warm_status": 200,
+    "prefix_hash": "919eacd147b9defd",
+    "approx_tokens": 4409,
+    "cold_ttft_s": 7.553,
+    "warm_ttft_s": 0.329,
+    "ttft_speedup_x": 23.0,
+    "engram_status": 200,
+    "engram_approx_tokens": 436,
+    "engram_capped_at": 512,
+    "engram_counts": {
+      "episodic": 0,
+      "semantic": 3,
+      "procedural": 2
+    },
+    "pavel_live_status": 200,
+    "pavel_office_hdr": "919eacd147b9defd",
+    "pavel_engram_hdr": "ep=0,sem=3,proc=2",
+    "pavel_engram_tok_hdr": "484",
+    "pavel_reply": "Дефолтный 24/7 движок — **Dumbrao Silicon Engine v3.1** на Apple M2 Max 64 GB (Qwen4 dmlx-Mixed v4 + DFlash2-Pavel-v2 + DeepSeek-V4.1 552B +"
+  },
+  "sprout_coding_and_repo": {
+    "hard_pass_at_1": "2/6",
+    "hard_sprout_pass": "5/6",
+    "repaired_count": 3,
+    "tasks": [
+      {
+        "id": "sprout_interval_merge_subtract",
+        "http": 200,
+        "ok": true,
+        "raw_pass_at_1": false,
+        "repaired_by_sprout": true,
+        "branches": 3,
+        "wall_ms": 15140.7,
+        "reason": "OK"
+      },
+      {
+        "id": "sprout_expr_eval_unary",
+        "http": 200,
+        "ok": true,
+        "raw_pass_at_1": false,
+        "repaired_by_sprout": true,
+        "branches": 2,
+        "wall_ms": 11026.6,
+        "reason": "OK"
+      },
+      {
+        "id": "sprout_lfu_ttl_cache",
+        "http": 200,
+        "ok": false,
+        "raw_pass_at_1": false,
+        "repaired_by_sprout": false,
+        "branches": 3,
+        "wall_ms": 25471.0,
+        "reason": "Traceback (most recent call last):\n  File \"/tmp/tmpu9iqetem.py\", line 71, in <module>\n    assert c.get(4) == -1 and c.get(3) == 30 and c.get(5) == 5\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError"
+      },
+      {
+        "id": "sprout_cron_next_minute",
+        "http": 200,
+        "ok": true,
+        "raw_pass_at_1": true,
+        "repaired_by_sprout": false,
+        "branches": 1,
+        "wall_ms": 6699.7,
+        "reason": "OK"
+      },
+      {
+        "id": "sprout_semver_sort_filter",
+        "http": 200,
+        "ok": true,
+        "raw_pass_at_1": false,
+        "repaired_by_sprout": true,
+        "branches": 2,
+        "wall_ms": 21418.1,
+        "reason": "OK"
+      },
+      {
+        "id": "sprout_dag_parallel_schedule",
+        "http": 200,
+        "ok": true,
+        "raw_pass_at_1": true,
+        "repaired_by_sprout": false,
+        "branches": 1,
+        "wall_ms": 4545.7,
+        "reason": "OK"
+      }
+    ],
+    "workspace_e2e": {
+      "http": 200,
+      "ok": true,
+      "raw_pass_at_1": true,
+      "repaired_by_sprout": false,
+      "branches": 1,
+      "workspace_rollbacks": 0,
+      "wall_ms": 1778.0,
+      "reason": "OK"
+    }
+  },
+  "advisors_media_privacy": {
+    "local_only_block_status": 403,
+    "local_only_blocked_ok": true,
+    "advisor_neon_status": 200,
+    "advisor_neon_model": "gemini-4-neon",
+    "advisor_neon_reply": "NEON_OK",
+    "advisor_opus_status": 502,
+    "advisor_opus_model": "claude-opus-smart",
+    "advisor_opus_reply": "",
+    "auto_media_status": 200,
+    "auto_media_proxy_hdr": "aie-hub->gemini-4-helium",
+    "auto_media_reply": "Красный"
+  },
+  "swap_delta_mb": -429.69
+}

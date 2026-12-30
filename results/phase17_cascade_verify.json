@@ -1,0 +1,29 @@
+{
+  "advisor_opus_ok": true,
+  "cascade_lfu": {
+    "http": 200,
+    "ok": true,
+    "winning_profile": "fast",
+    "escalated": false,
+    "total_branches": 2,
+    "wall_ms": 8629.3,
+    "branches": [
+      {
+        "tier": 1,
+        "profile": "fast",
+        "branch": 1,
+        "ok": false,
+        "wall_ms": 3934.2,
+        "cloud_model": null
+      },
+      {
+        "tier": 1,
+        "profile": "fast",
+        "branch": 2,
+        "ok": true,
+        "wall_ms": 4695.1,
+        "cloud_model": null
+      }
+    ]
+  }
+}

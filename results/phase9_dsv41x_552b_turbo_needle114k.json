@@ -1,0 +1,16 @@
+{
+  "name": "V09_TURBO_k5_dual_pureP9_needle114k",
+  "passed": true,
+  "load_s": 12.13,
+  "slots": "[expert-stream] slots per layer: profile (84..165)",
+  "bp_ok": true,
+  "markov_q8": true,
+  "dspark_smat": true,
+  "prompt_tokens": 114102,
+  "completion_tokens": 18,
+  "pp_tps": 7.45,
+  "gen_tps": 18.32,
+  "wall_s": 1.35,
+  "swap_delta_mb": 0.0,
+  "answer": "КЛЮЧ-КОСМОС-7492-АЛЬФА"
+}

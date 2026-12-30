@@ -1,0 +1,33 @@
+# Model weights & large binary artifacts (NEVER commit weights!)
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+*.npz
+*.metallib
+*.tar.gz
+*.zip
+
+# Secrets & local env
+.env
+.env.*
+*.env
+*.key
+*.pem
+*secret*
+!engine/dse_v2/secret_guard.py
+!benchmarks/test_phase15_dse_v3_stress.py
+
+# Local runtime state & caches
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.jsonl
+*.bak
+.DS_Store
+dse_state.json
+office_prefix_canonical.txt
+office_pack_manifest.json
+invalidated_ids.json

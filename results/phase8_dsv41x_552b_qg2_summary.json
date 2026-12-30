@@ -1,0 +1,476 @@
+[
+  {
+    "name": "V08_GOLD_k6_unif119_q8",
+    "load_s": 12.14,
+    "swap_delta_mb": 0.0,
+    "env_overrides": {
+      "SUSHI_METAL4": "0",
+      "SUSHI_DSV41_ATTN_SMAT": "1",
+      "SUSHI_DSV41_INDEX_SMAT": "1",
+      "SUSHI_DSV41_SURV_CUTOFF": "0.45",
+      "SUSHI_BIAS_PROFILE": "<DSE_HOME>/Lab/dsv41x/profiles/bias_u_turbo_safe.txt",
+      "SUSHI_TRELLIS_PAIR_NSPLIT": "2",
+      "SUSHI_DSV41_M5U_MARKOV_CAP": "1",
+      "SUSHI_DSV41_M5U_MARKOV_TGS": "60",
+      "SUSHI_DSV41_NO_DECODE_ENGRAM_AHEAD": "1",
+      "SUSHI_EXPERT_CACHE_POLICY": "lru",
+      "SUSHI_TRELLIS_SMAT_MIN_ROWS": "4",
+      "SUSHI_TRELLIS_SHARED_SMAT_MIN_ROWS": "4",
+      "SUSHI_TRELLIS_M16_F16": "1",
+      "SUSHI_DSV41_MARKOV_Q8": "1"
+    },
+    "pass_total": "16/17",
+    "all_ok": false,
+    "scores": {
+      "coding_exec": "3/4",
+      "knowledge": "5/5",
+      "logic": "5/5",
+      "tools": "2/2",
+      "ru_prose": "1/1"
+    },
+    "mean_core_gen_tps": 29.97,
+    "mean_core_wall_tps": 18.75,
+    "kld_vs_pure": {
+      "n_probes": 12,
+      "mean_kld": 0.03047,
+      "max_kld": 0.10899,
+      "top1_agree": "11/12",
+      "max_lp_diff": 2.01839
+    },
+    "kld_vs_r4": {},
+    "slots_policy": "slots per layer: uniform (119)",
+    "folded_log": [
+      "[dsv41] loop: control in-place folded_trunk released 1084.8 MB dead stock trunk (net +270.4 MB)",
+      "[dsv41] loop: calibrated LDLQ folded_trunk.safetensors active (spec1-w15 rate_n=80, 12 core + 2 coda layers, 270.4 MB)",
+      "[dsv41] loop: layers 24..35 run 1 pass(es) (3 trained, LoRA rounding sushi, control export)",
+      "[dsv41] loop: active at depth 1 (3 trained, 0 extra ring(s), cd_omega=0.00)"
+    ],
+    "spec_stats_tail": [
+      "[spec-stats] mode=dspark attempts=17 accepts=67 avg_per_round=3.94 per_draft_pct=95.7% drafted=70 draft_ms=6.7 verify_ms=148.5 round_ms=155.2 tok_s=31.83 plain=3 rows=1:3,6:14 req=13",
+      "[spec-stats] mode=dspark attempts=25 accepts=24 avg_per_round=0.96 per_draft_pct=68.6% drafted=35 draft_ms=7.0 verify_ms=83.6 round_ms=90.7 tok_s=21.62 plain=4 rows=1:4,2:12,3:5,4:3,5:1 req=14",
+      "[spec-stats] mode=dspark attempts=32 accepts=38 avg_per_round=1.19 per_draft_pct=79.2% drafted=48 draft_ms=8.2 verify_ms=92.5 round_ms=100.7 tok_s=21.73 plain=6 rows=1:6,2:11,3:10,4:3,5:2 req=15",
+      "[spec-stats] mode=dspark attempts=21 accepts=28 avg_per_round=1.33 per_draft_pct=82.4% drafted=34 draft_ms=6.8 verify_ms=87.1 round_ms=93.8 tok_s=24.87 plain=6 rows=1:6,2:5,3:4,4:4,5:1,6:1 req=16",
+      "[spec-stats] mode=dspark attempts=40 accepts=69 avg_per_round=1.73 per_draft_pct=85.2% drafted=81 draft_ms=9.6 verify_ms=114.6 round_ms=124.2 tok_s=21.95 plain=5 rows=1:5,2:13,3:9,4:5,5:5,6:3 req=17",
+      "[spec-stats] mode=dspark attempts=111 accepts=147 avg_per_round=1.32 per_draft_pct=79.5% drafted=185 draft_ms=9.8 verify_ms=102.3 round_ms=112.1 tok_s=20.73 plain=16 rows=1:16,2:35,3:32,4:26,5:2 req=18"
+    ],
+    "tasks": [
+      {
+        "id": "code_lru",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=621",
+        "gen_tps": 36.27,
+        "pp_tps": 19.71,
+        "wall_tps": 17.8,
+        "wall_s": 8.878,
+        "tokens": 158
+      },
+      {
+        "id": "code_dijkstra",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=809",
+        "gen_tps": 33.53,
+        "pp_tps": 30.54,
+        "wall_tps": 22.23,
+        "wall_s": 8.861,
+        "tokens": 197
+      },
+      {
+        "id": "code_async_bucket",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=1287",
+        "gen_tps": 33.15,
+        "pp_tps": 31.31,
+        "wall_tps": 24.2,
+        "wall_s": 12.44,
+        "tokens": 301
+      },
+      {
+        "id": "code_deep_merge",
+        "group": "coding",
+        "ok": false,
+        "detail": "exec_fail: AssertionError",
+        "gen_tps": 30.07,
+        "pp_tps": 31.57,
+        "wall_tps": 16.49,
+        "wall_s": 7.034,
+        "tokens": 116
+      },
+      {
+        "id": "know_dijkstra",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "На двоичной куче сложность алгоритма Дейкстры составляет **O((V + E) log V)** (или O(E log V) при разреженных графах). Н",
+        "gen_tps": 24.98,
+        "wall_tps": 14.07,
+        "wall_s": 5.4,
+        "tokens": 76
+      },
+      {
+        "id": "know_sputnik",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "СССР запустил первый искусственный спутник Земли в 1957 году на базе ракеты-носителя Р-7.",
+        "gen_tps": 33.19,
+        "wall_tps": 11.5,
+        "wall_s": 2.784,
+        "tokens": 32
+      },
+      {
+        "id": "know_tcp_udp",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "TCP гарантирует порядок доставки пакетов. Это достигается за счёт нумерации сегментов (sequence numbers) и механизма под",
+        "gen_tps": 24.71,
+        "wall_tps": 14.7,
+        "wall_s": 4.083,
+        "tokens": 60
+      },
+      {
+        "id": "know_gold",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "79, Au",
+        "gen_tps": 11.61,
+        "wall_tps": 1.75,
+        "wall_s": 1.716,
+        "tokens": 3
+      },
+      {
+        "id": "know_py_mutable",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "Изменяемый список `buf=[]` создаётся один раз при определении функции и переиспользуется между вызовами, поэтому изменен",
+        "gen_tps": 27.69,
+        "wall_tps": 15.26,
+        "wall_s": 4.85,
+        "tokens": 74
+      },
+      {
+        "id": "ru_arch",
+        "group": "ru_prose",
+        "ok": true,
+        "detail": "chars=867",
+        "gen_tps": 20.52,
+        "wall_tps": 17.56,
+        "wall_s": 15.95,
+        "tokens": 280
+      },
+      {
+        "id": "tool_bench",
+        "group": "tools",
+        "ok": true,
+        "detail": "schedule_metal_bench {'kernel': 'pair1_moe', 'batch_rows': 6, 'use_nontemporal': True, 'cache_slots_per_layer': 125}",
+        "gen_tps": 24.84,
+        "wall_tps": 24.01,
+        "wall_s": 4.331,
+        "tokens": 104
+      },
+      {
+        "id": "tool_deploy",
+        "group": "tools",
+        "ok": true,
+        "detail": "switch_dse_profile {'profile': 'deepseek-forge', 'memory_budget_gb': 51.5, 'verify_zero_swap': True}",
+        "gen_tps": 31.39,
+        "wall_tps": 8.97,
+        "wall_s": 9.258,
+        "tokens": 83
+      },
+      {
+        "id": "ru_logic_1",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=5 got=['5']",
+        "gen_tps": 21.12,
+        "wall_tps": 8.23,
+        "wall_s": 5.832,
+        "tokens": 48
+      },
+      {
+        "id": "ru_logic_2",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=47 got=['47']",
+        "gen_tps": 21.38,
+        "wall_tps": 11.69,
+        "wall_s": 5.905,
+        "tokens": 69
+      },
+      {
+        "id": "ru_logic_3",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=50 got=['50']",
+        "gen_tps": 24.29,
+        "wall_tps": 11.23,
+        "wall_s": 4.275,
+        "tokens": 48
+      },
+      {
+        "id": "ru_logic_4",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=2 got=['2']",
+        "gen_tps": 21.72,
+        "wall_tps": 15.02,
+        "wall_s": 7.189,
+        "tokens": 108
+      },
+      {
+        "id": "ru_logic_5",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=12 got=['11', '4', '15']",
+        "gen_tps": 20.72,
+        "wall_tps": 17.04,
+        "wall_s": 15.142,
+        "tokens": 258
+      }
+    ],
+    "bias_profile_active": true,
+    "markov_q8_active": true,
+    "draft_ms_avg": 7.75,
+    "verify_ms_avg": 108.3,
+    "acc_pct_avg": 84.1
+  },
+  {
+    "name": "V08_TURBO_k5_dual_q8",
+    "load_s": 12.14,
+    "swap_delta_mb": -8.0,
+    "env_overrides": {
+      "SUSHI_METAL4": "0",
+      "SUSHI_DSV41_ATTN_SMAT": "1",
+      "SUSHI_DSV41_INDEX_SMAT": "1",
+      "SUSHI_DSV41_SURV_CUTOFF": "0.45",
+      "SUSHI_BIAS_PROFILE": "<DSE_HOME>/Lab/dsv41x/profiles/bias_dual_safe.txt",
+      "SUSHI_TRELLIS_PAIR_NSPLIT": "2",
+      "SUSHI_DSV41_M5U_MARKOV_CAP": "1",
+      "SUSHI_DSV41_M5U_MARKOV_TGS": "60",
+      "SUSHI_DSV41_NO_DECODE_ENGRAM_AHEAD": "1",
+      "SUSHI_EXPERT_CACHE_POLICY": "lru",
+      "SUSHI_TRELLIS_SMAT_MIN_ROWS": "4",
+      "SUSHI_TRELLIS_SHARED_SMAT_MIN_ROWS": "4",
+      "SUSHI_TRELLIS_M16_F16": "1",
+      "SUSHI_DSV41_MARKOV_Q8": "1",
+      "SUSHI_CACHE_PROFILE": "<DSE_HOME>/Lab/dsv41x/profiles/cache_profile_l2039_balanced.json",
+      "SUSHI_DSV41_LAYER_TOPK": "0-39:5"
+    },
+    "pass_total": "17/17",
+    "all_ok": true,
+    "scores": {
+      "coding_exec": "4/4",
+      "knowledge": "5/5",
+      "logic": "5/5",
+      "tools": "2/2",
+      "ru_prose": "1/1"
+    },
+    "mean_core_gen_tps": 32.93,
+    "mean_core_wall_tps": 17.96,
+    "kld_vs_pure": {
+      "n_probes": 12,
+      "mean_kld": 0.07165,
+      "max_kld": 0.20118,
+      "top1_agree": "10/12",
+      "max_lp_diff": 3.22728
+    },
+    "kld_vs_r4": {},
+    "slots_policy": "slots per layer: profile (84..165)",
+    "folded_log": [
+      "[dsv41] loop: control in-place folded_trunk released 1084.8 MB dead stock trunk (net +270.4 MB)",
+      "[dsv41] loop: calibrated LDLQ folded_trunk.safetensors active (spec1-w15 rate_n=80, 12 core + 2 coda layers, 270.4 MB)",
+      "[dsv41] loop: layers 24..35 run 1 pass(es) (3 trained, LoRA rounding sushi, control export)",
+      "[dsv41] loop: active at depth 1 (3 trained, 0 extra ring(s), cd_omega=0.00)"
+    ],
+    "spec_stats_tail": [
+      "[spec-stats] mode=dspark attempts=17 accepts=66 avg_per_round=3.88 per_draft_pct=94.3% drafted=70 draft_ms=7.5 verify_ms=130.8 round_ms=138.2 tok_s=35.32 plain=3 rows=1:3,6:14 req=13",
+      "[spec-stats] mode=dspark attempts=19 accepts=36 avg_per_round=1.89 per_draft_pct=92.3% drafted=39 draft_ms=7.2 verify_ms=92.7 round_ms=99.9 tok_s=28.99 plain=3 rows=1:3,2:2,3:8,4:4,5:1,6:1 req=14",
+      "[spec-stats] mode=dspark attempts=24 accepts=30 avg_per_round=1.25 per_draft_pct=85.7% drafted=35 draft_ms=8.0 verify_ms=86.0 round_ms=94.0 tok_s=23.94 plain=5 rows=1:5,2:8,3:8,4:1,5:2 req=15",
+      "[spec-stats] mode=dspark attempts=25 accepts=49 avg_per_round=1.96 per_draft_pct=87.5% drafted=56 draft_ms=8.4 verify_ms=103.0 round_ms=111.4 tok_s=26.56 plain=5 rows=1:5,2:3,3:7,4:3,5:5,6:2 req=16",
+      "[spec-stats] mode=dspark attempts=38 accepts=61 avg_per_round=1.61 per_draft_pct=81.3% drafted=75 draft_ms=9.2 verify_ms=97.5 round_ms=106.7 tok_s=24.42 plain=4 rows=1:4,2:12,3:12,4:4,5:3,6:3 req=17",
+      "[spec-stats] mode=dspark attempts=110 accepts=122 avg_per_round=1.11 per_draft_pct=74.4% drafted=164 draft_ms=9.9 verify_ms=100.4 round_ms=110.3 tok_s=19.12 plain=22 rows=1:22,2:34,3:35,4:16,5:3 req=18"
+    ],
+    "tasks": [
+      {
+        "id": "code_lru",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=622",
+        "gen_tps": 37.53,
+        "pp_tps": 20.82,
+        "wall_tps": 18.61,
+        "wall_s": 8.49,
+        "tokens": 158
+      },
+      {
+        "id": "code_dijkstra",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=813",
+        "gen_tps": 33.23,
+        "pp_tps": 33.46,
+        "wall_tps": 22.69,
+        "wall_s": 8.593,
+        "tokens": 195
+      },
+      {
+        "id": "code_async_bucket",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=1356",
+        "gen_tps": 32.97,
+        "pp_tps": 34.46,
+        "wall_tps": 25.07,
+        "wall_s": 12.763,
+        "tokens": 320
+      },
+      {
+        "id": "code_deep_merge",
+        "group": "coding",
+        "ok": true,
+        "detail": "exec_ok chars=479",
+        "gen_tps": 36.01,
+        "pp_tps": 36.32,
+        "wall_tps": 20.26,
+        "wall_s": 6.319,
+        "tokens": 128
+      },
+      {
+        "id": "know_dijkstra",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "Временная сложность алгоритма Дейкстры на двоичной куче составляет O((V + E) log V), а на куче Фибоначчи — O(E + V log V",
+        "gen_tps": 29.98,
+        "wall_tps": 14.23,
+        "wall_s": 4.076,
+        "tokens": 58
+      },
+      {
+        "id": "know_sputnik",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "СССР запустил первый искусственный спутник Земли («Спутник-1») 4 октября 1957 года, и он был выведен на орбиту на базе р",
+        "gen_tps": 29.05,
+        "wall_tps": 16.35,
+        "wall_s": 3.852,
+        "tokens": 63
+      },
+      {
+        "id": "know_tcp_udp",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "TCP. Он гарантирует порядок доставки за счёт нумерации сегментов (sequence numbers) и сборки/упорядочивания данных на ст",
+        "gen_tps": 28.12,
+        "wall_tps": 13.63,
+        "wall_s": 3.007,
+        "tokens": 41
+      },
+      {
+        "id": "know_gold",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "79, Au",
+        "gen_tps": 22.18,
+        "wall_tps": 2.07,
+        "wall_s": 1.451,
+        "tokens": 3
+      },
+      {
+        "id": "know_py_mutable",
+        "group": "knowledge",
+        "ok": true,
+        "detail": "Изменяемый список `buf` создаётся один раз при определении функции и сохраняется между вызовами, поэтому изменения в нём",
+        "gen_tps": 28.87,
+        "wall_tps": 17.99,
+        "wall_s": 5.17,
+        "tokens": 93
+      },
+      {
+        "id": "ru_arch",
+        "group": "ru_prose",
+        "ok": true,
+        "detail": "chars=857",
+        "gen_tps": 20.45,
+        "wall_tps": 17.75,
+        "wall_s": 15.772,
+        "tokens": 280
+      },
+      {
+        "id": "tool_bench",
+        "group": "tools",
+        "ok": true,
+        "detail": "schedule_metal_bench {'kernel': 'pair1_moe', 'batch_rows': 6, 'use_nontemporal': True, 'cache_slots_per_layer': 125}",
+        "gen_tps": 35.06,
+        "wall_tps": 10.68,
+        "wall_s": 9.366,
+        "tokens": 100
+      },
+      {
+        "id": "tool_deploy",
+        "group": "tools",
+        "ok": true,
+        "detail": "switch_dse_profile {'profile': 'deepseek-forge', 'memory_budget_gb': 51.5, 'verify_zero_swap': True}",
+        "gen_tps": 35.24,
+        "wall_tps": 10.65,
+        "wall_s": 7.794,
+        "tokens": 83
+      },
+      {
+        "id": "ru_logic_1",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=5 got=['5']",
+        "gen_tps": 28.91,
+        "wall_tps": 10.86,
+        "wall_s": 5.067,
+        "tokens": 55
+      },
+      {
+        "id": "ru_logic_2",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=47 got=['47']",
+        "gen_tps": 23.45,
+        "wall_tps": 11.55,
+        "wall_s": 4.588,
+        "tokens": 53
+      },
+      {
+        "id": "ru_logic_3",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=50 got=['50']",
+        "gen_tps": 26.16,
+        "wall_tps": 14.8,
+        "wall_s": 4.934,
+        "tokens": 73
+      },
+      {
+        "id": "ru_logic_4",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=2 got=['2']",
+        "gen_tps": 24.13,
+        "wall_tps": 16.03,
+        "wall_s": 6.113,
+        "tokens": 98
+      },
+      {
+        "id": "ru_logic_5",
+        "group": "logic",
+        "ok": true,
+        "detail": "expect=12 got=['11', '4', '15']",
+        "gen_tps": 19.11,
+        "wall_tps": 15.95,
+        "wall_s": 14.548,
+        "tokens": 232
+      }
+    ],
+    "bias_profile_active": true,
+    "markov_q8_active": true,
+    "draft_ms_avg": 8.26,
+    "verify_ms_avg": 102.99,
+    "acc_pct_avg": 89.8
+  }
+]

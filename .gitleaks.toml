@@ -1,0 +1,11 @@
+title = "DSE v3.0 OSS allowlist (synthetic unit-test fixtures and HF model IDs only)"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic DLP test fixture tokens and HuggingFace model folder IDs"
+regexes = [
+  """SECRET-KEY-9942-XYZ""",
+  """DSE-VAULT-7741-OMEGA""",
+  """Qwen4-35B-A3B-Unbound-Mixed48-ple3b-mtpRU""",
+]

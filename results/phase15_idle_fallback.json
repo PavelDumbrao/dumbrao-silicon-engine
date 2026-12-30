@@ -1,0 +1,19 @@
+{
+  "pass": true,
+  "initial_profile": "fast",
+  "switch_to_552b_s": 35.78,
+  "deepseek_552b_active": "deepseek-turbo",
+  "deepseek_552b_reply": "391",
+  "idle_fallback_triggered": true,
+  "idle_fallback_elapsed_s": 24.18,
+  "post_fallback_profile": "fast",
+  "idle_fallbacks_count": 1,
+  "last_idle_fallback": {
+    "from": "deepseek-turbo",
+    "to": "fast",
+    "idle_s": 13.9,
+    "at": 1798623479.967704
+  },
+  "post_fallback_fast_reply": "ОК",
+  "swap_delta_mb": 0.0
+}

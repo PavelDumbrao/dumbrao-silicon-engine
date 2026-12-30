@@ -1,0 +1,20 @@
+{
+  "model": "<DSE_HOME>/Models/dmlx-models/Qwen4-35B-A3B-Unbound-dmlx-Mixed",
+  "dflash_dir": "<DSE_HOME>/Models/omlx-models/Qwen4-35B-A3B-Dflash2-Pavel-v1",
+  "load_s": 3.05,
+  "prompt_tokens": 200005,
+  "completion_tokens": 91,
+  "recall": "3/3",
+  "hits": [
+    "АЛЬФА-7741-МОСКВА",
+    "БЕТА-3918-КВАНТ",
+    "ГАММА-9054-СИГМА"
+  ],
+  "ttft_s": 578.98,
+  "prefill_tps": 345.4,
+  "decode_tps": 33.43,
+  "rss_idle_gb": 20.95,
+  "rss_peak_gb": 23.63,
+  "swap_delta_mb": 0.0,
+  "reply": "**СЕКРЕТНЫЙ МАРКЕР №1 (начало журнала):** АЛЬФА-7741-МОСКВА\n\n**СЕКРЕТНЫЙ МАРКЕР №2 (середина журнала):** БЕТА-3918-КВАНТ\n\n**СЕКРЕТНЫЙ МАРКЕР №3 (конец журнала):** ГАММА-9054-СИГМА"
+}

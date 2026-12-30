@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Dumbrao Silicon Engine (DSE v3.1): Sovereign Local AI-OS & Apple8 Metal Kernel Optimizations for 64 GB Apple Silicon"
+message: "If you use these patches, benchmarks, or KEEP/KILL findings in your work, please cite this repository."
+type: software
+authors:
+  - family-names: "Dumbrao"
+    given-names: "Pavel"
+    alias: "PavelDumbrao"
+repository-code: "https://github.com/PavelDumbrao/dumbrao-silicon-engine"
+license: MIT
+version: "3.1.0"
+date-released: "2026-12-30"
+keywords:
+  - apple-silicon
+  - metal
+  - local-llm
+  - qwen4
+  - deepseek-v41
+  - speculative-decoding
+  - sprout
+  - quantization
+  - zig
