@@ -81,7 +81,7 @@ QWEN4_LOOP_BRIDGE_FILE = os.environ.get(
     "DSE_LOOP_BRIDGE_FILE",
     str(MODELS_DIR / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
 )
-DSE_VERSION = "dumbrao-silicon-engine-v4.0"
+DSE_VERSION = "dumbrao-silicon-engine-v4.1"
 DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
@@ -335,6 +335,12 @@ PROFILES: dict[str, dict[str, Any]] = {
         "uncensored": True,
         "env": {
             "DMLX_QWEN4_DFLASH2_DIR": DFLASH2_PAVEL_DIR,
+            "DMLX_PREFIX_L2_DIR": os.environ.get(
+                "DSE_DMLX_PREFIX_L2_DIR",
+                str(DSE_HOME / "Cache" / f"dmlx_l2_{WEIGHTS_FINGERPRINT}"),
+            ),
+            "DMLX_PREFIX_L2_MAX_GB": os.environ.get("DSE_DMLX_PREFIX_L2_MAX_GB", "24"),
+            "DMLX_SSD_DAILY_WRITE_GB": os.environ.get("DSE_SSD_DAILY_WRITE_GB", "128"),
             **({"DMLX_QWEN4_LOOP_BRIDGE": QWEN4_LOOP_BRIDGE_FILE} if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else {}),
         },
         "cmd": [
@@ -1653,6 +1659,8 @@ class DSEHandler(BaseHTTPRequestHandler):
                 "dse_v4_native_loop_bridge_ready": Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v4_loop_bridge_file": Path(QWEN4_LOOP_BRIDGE_FILE).name if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else None,
                 "dse_v4_sprout_v3_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
+                "dse_v41_loop_dflash2_enabled": os.environ.get("DMLX_QWEN4_LOOP_SPEC", "1") != "0" and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
+                "dse_v41_sprout_v32_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v31_sprout_checkpointing_ready": _sprout_agent is not None,
                 "dse_v31_advisor_bridge_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
                 "dse_v31_auto_media_proxy_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
@@ -2212,13 +2220,13 @@ def main() -> None:
     signal.signal(signal.SIGINT, _handle_sig)
 
     if preload and preload != "none" and profile_available(preload):
-        print(f"[DSE v3.0] Preloading default profile '{preload}' (fp={WEIGHTS_FINGERPRINT})...", flush=True)
+        print(f"[DSE v4.1] Preloading default profile '{preload}' (fp={WEIGHTS_FINGERPRINT})...", flush=True)
         MANAGER.ensure_loaded(preload)
-        print(f"[DSE v3.0] Profile '{preload}' READY ({MANAGER.last_switch_ms} ms)", flush=True)
+        print(f"[DSE v4.1] Profile '{preload}' READY ({MANAGER.last_switch_ms} ms)", flush=True)
 
     MANAGER.start_idle_fallback_daemon()
     srv = ThreadingHTTPServer((host, port), DSEHandler)
-    print(f"[DSE v3.1] Dumbrao Silicon Engine v3.1 (dmlx-Mixed v4 max_kv={DSE_DMLX_MAX_KV_SIZE} + DFlash2-Pavel-v2 + SPROUT/H8 + OfficePack v3.0 + ENGRAM 512-tok + AIE Hub Advisors & Auto-Media Proxy + DSV41X-Sushi H14 + IdleFallback={MANAGER.idle_fallback_sec:.0f}s + H4 fp={WEIGHTS_FINGERPRINT}) listening on http://{host}:{port}", flush=True)
+    print(f"[DSE v4.1] Dumbrao Silicon Engine v4.1 (dmlx-Mixed v4 + Native Loop-DFlash2 T=2 56L + SPROUT v3.2 + max_kv={DSE_DMLX_MAX_KV_SIZE} + OfficePack v3.0 + ENGRAM 512-tok + Advisors & Auto-Media Proxy + DSV41X-Sushi H14 + IdleFallback={MANAGER.idle_fallback_sec:.0f}s + H4 fp={WEIGHTS_FINGERPRINT}) listening on http://{host}:{port}", flush=True)
     srv.serve_forever()
 
 

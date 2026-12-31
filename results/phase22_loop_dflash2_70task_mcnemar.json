@@ -1,0 +1,999 @@
+{
+  "swap_start_mb": 3514.12,
+  "swap_end_mb": 3514.12,
+  "swap_delta_mb": 0.0,
+  "summary": {
+    "QG5_Code20": {
+      "n": 20,
+      "nospec_ok": 15,
+      "nospec_pct": 75.0,
+      "nospec_ci": [
+        53.1,
+        88.8
+      ],
+      "nospec_med_tps": 41.03,
+      "spec_ok": 13,
+      "spec_pct": 65.0,
+      "spec_ci": [
+        43.3,
+        81.9
+      ],
+      "spec_med_tps": 96.55,
+      "spec_peak_tps": 112.52,
+      "speedup": 2.353,
+      "b01_spec_wins": 1,
+      "b10_nospec_wins": 3,
+      "mcnemar_p": 0.625
+    },
+    "QG6_Code10": {
+      "n": 10,
+      "nospec_ok": 8,
+      "nospec_pct": 80.0,
+      "nospec_ci": [
+        49.0,
+        94.3
+      ],
+      "nospec_med_tps": 40.45,
+      "spec_ok": 10,
+      "spec_pct": 100.0,
+      "spec_ci": [
+        72.2,
+        100.0
+      ],
+      "spec_med_tps": 95.56,
+      "spec_peak_tps": 103.7,
+      "speedup": 2.362,
+      "b01_spec_wins": 2,
+      "b10_nospec_wins": 0,
+      "mcnemar_p": 0.5
+    },
+    "QG4_Code40": {
+      "n": 40,
+      "nospec_ok": 32,
+      "nospec_pct": 80.0,
+      "nospec_ci": [
+        65.2,
+        89.5
+      ],
+      "nospec_med_tps": 40.11,
+      "spec_ok": 33,
+      "spec_pct": 82.5,
+      "spec_ci": [
+        68.1,
+        91.3
+      ],
+      "spec_med_tps": 79.95,
+      "spec_peak_tps": 111.73,
+      "speedup": 1.993,
+      "b01_spec_wins": 1,
+      "b10_nospec_wins": 0,
+      "mcnemar_p": 1.0
+    },
+    "ALL_70": {
+      "n": 70,
+      "nospec_ok": 55,
+      "nospec_pct": 78.6,
+      "nospec_ci": [
+        67.6,
+        86.6
+      ],
+      "nospec_med_tps": 40.49,
+      "spec_ok": 56,
+      "spec_pct": 80.0,
+      "spec_ci": [
+        69.2,
+        87.7
+      ],
+      "spec_med_tps": 87.73,
+      "spec_peak_tps": 112.52,
+      "speedup": 2.167,
+      "b01_spec_wins": 4,
+      "b10_nospec_wins": 3,
+      "mcnemar_p": 1.0
+    }
+  },
+  "nospec_50": [
+    {
+      "id": "qg6_c01_dijkstra_k_stops",
+      "suite": "QG6_Code10",
+      "ok": false,
+      "ctoks": 177,
+      "wall_s": 4.587,
+      "tps": 38.58,
+      "err": "wrjshf5d3zd6qdv1m90gdx8m0000gn/T/tmpb5vq9dxw.py\", line 18, in <module>\n    assert cheapest_flight_k_"
+    },
+    {
+      "id": "qg6_c02_trie_wildcard_search",
+      "suite": "QG6_Code10",
+      "ok": false,
+      "ctoks": 565,
+      "wall_s": 13.857,
+      "tps": 40.77,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "qg6_c03_k_way_merge_dedup",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 388,
+      "wall_s": 9.67,
+      "tps": 40.13,
+      "err": ""
+    },
+    {
+      "id": "qg6_c04_expr_calc_parens",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 758,
+      "wall_s": 17.983,
+      "tps": 42.15,
+      "err": ""
+    },
+    {
+      "id": "qg6_c05_token_bucket_limiter",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 290,
+      "wall_s": 7.433,
+      "tps": 39.02,
+      "err": ""
+    },
+    {
+      "id": "qg6_c06_bugfix_ring_buffer",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 656,
+      "wall_s": 15.997,
+      "tps": 41.01,
+      "err": ""
+    },
+    {
+      "id": "qg6_c07_toposort_lex_smallest",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 219,
+      "wall_s": 5.527,
+      "tps": 39.62,
+      "err": ""
+    },
+    {
+      "id": "qg6_c08_sparse_table_rmq",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 264,
+      "wall_s": 6.599,
+      "tps": 40.0,
+      "err": ""
+    },
+    {
+      "id": "qg6_c09_csv_rfc4180_parser",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 354,
+      "wall_s": 8.566,
+      "tps": 41.33,
+      "err": ""
+    },
+    {
+      "id": "qg6_c10_consistent_hash_ring",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 504,
+      "wall_s": 12.222,
+      "tps": 41.24,
+      "err": ""
+    },
+    {
+      "id": "q4_py_01_trie_prefix",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 358,
+      "wall_s": 8.67,
+      "tps": 41.29,
+      "err": "ye_khkr.py\", line 58, in <module>\n    assert t.count_prefix(\"app\") == 4\n           ^^^^^^^^^^^^^^^^^"
+    },
+    {
+      "id": "q4_py_02_dsu_rollback",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 240,
+      "wall_s": 5.878,
+      "tps": 40.83,
+      "err": ""
+    },
+    {
+      "id": "q4_py_03_cron_next",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 366,
+      "wall_s": 9.005,
+      "tps": 40.64,
+      "err": ""
+    },
+    {
+      "id": "q4_py_04_rle_codec",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 314,
+      "wall_s": 7.727,
+      "tps": 40.64,
+      "err": ""
+    },
+    {
+      "id": "q4_py_05_lfu_cache",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 419,
+      "wall_s": 10.037,
+      "tps": 41.74,
+      "err": "90gdx8m0000gn/T/tmpcn1jy4e6.py\", line 22, in get\n    self._update(key, freq)\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_06_semver_sort",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 297,
+      "wall_s": 7.393,
+      "tps": 40.17,
+      "err": ""
+    },
+    {
+      "id": "q4_py_07_matrix_spiral",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 226,
+      "wall_s": 5.656,
+      "tps": 39.96,
+      "err": ""
+    },
+    {
+      "id": "q4_py_08_levenshtein",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 232,
+      "wall_s": 5.794,
+      "tps": 40.04,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_09_median_stream",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 299,
+      "wall_s": 7.316,
+      "tps": 40.87,
+      "err": ""
+    },
+    {
+      "id": "q4_py_10_circuit_breaker",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 314,
+      "wall_s": 7.711,
+      "tps": 40.72,
+      "err": ""
+    },
+    {
+      "id": "q4_py_11_bpe_merge_step",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 320,
+      "wall_s": 7.935,
+      "tps": 40.33,
+      "err": ""
+    },
+    {
+      "id": "q4_py_12_consistent_hash",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 332,
+      "wall_s": 8.144,
+      "tps": 40.77,
+      "err": ""
+    },
+    {
+      "id": "q4_py_13_flatten_dict",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 300,
+      "wall_s": 7.509,
+      "tps": 39.95,
+      "err": ""
+    },
+    {
+      "id": "q4_py_14_rate_limiter_sliding",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 153,
+      "wall_s": 3.989,
+      "tps": 38.36,
+      "err": ""
+    },
+    {
+      "id": "q4_py_15_min_meeting_rooms",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 115,
+      "wall_s": 3.004,
+      "tps": 38.28,
+      "err": ""
+    },
+    {
+      "id": "q4_py_16_bit_packer_4bit",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 382,
+      "wall_s": 9.333,
+      "tps": 40.93,
+      "err": "5d3zd6qdv1m90gdx8m0000gn/T/tmpeubd1vmf.py\", line 37, in <module>\n    b = pack_u4(arr)\n        ^^^^^^"
+    },
+    {
+      "id": "q4_py_17_topological_kahn_lex",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 243,
+      "wall_s": 5.996,
+      "tps": 40.53,
+      "err": ""
+    },
+    {
+      "id": "q4_py_18_csv_smart_parser",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 249,
+      "wall_s": 6.115,
+      "tps": 40.72,
+      "err": ""
+    },
+    {
+      "id": "q4_py_19_weighted_round_robin",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 527,
+      "wall_s": 12.791,
+      "tps": 41.2,
+      "err": ""
+    },
+    {
+      "id": "q4_py_20_longest_increasing_subseq",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 191,
+      "wall_s": 4.784,
+      "tps": 39.93,
+      "err": ""
+    },
+    {
+      "id": "q4_py_21_kv_snapshot_diff",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 112,
+      "wall_s": 2.914,
+      "tps": 38.43,
+      "err": ""
+    },
+    {
+      "id": "q4_py_22_ring_buffer",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 319,
+      "wall_s": 7.881,
+      "tps": 40.48,
+      "err": ""
+    },
+    {
+      "id": "q4_py_23_roman_convert",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 631,
+      "wall_s": 15.139,
+      "tps": 41.68,
+      "err": ""
+    },
+    {
+      "id": "q4_py_24_hmac_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 126,
+      "wall_s": 3.336,
+      "tps": 37.77,
+      "err": ""
+    },
+    {
+      "id": "q4_py_25_suffix_match_drafter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 360,
+      "wall_s": 8.849,
+      "tps": 40.68,
+      "err": ""
+    },
+    {
+      "id": "q4_py_26_quant_affine_sim",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 192,
+      "wall_s": 5.005,
+      "tps": 38.36,
+      "err": ""
+    },
+    {
+      "id": "q4_py_27_softmax_stable",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 101,
+      "wall_s": 2.748,
+      "tps": 36.75,
+      "err": ""
+    },
+    {
+      "id": "q4_py_28_k_way_merge",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 378,
+      "wall_s": 9.182,
+      "tps": 41.17,
+      "err": "7], [], [2, 3, 8], [0, 5])) == [0, 1, 2, 3, 4, 5, 7, 8]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+    },
+    {
+      "id": "q4_py_29_lru_stack_distance",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 196,
+      "wall_s": 5.071,
+      "tps": 38.65,
+      "err": ""
+    },
+    {
+      "id": "q4_py_30_valid_brackets_ext",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 227,
+      "wall_s": 5.683,
+      "tps": 39.94,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_31_wilson_ci",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 163,
+      "wall_s": 4.252,
+      "tps": 38.34,
+      "err": ""
+    },
+    {
+      "id": "q4_py_32_astar_grid",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 341,
+      "wall_s": 8.35,
+      "tps": 40.84,
+      "err": ""
+    },
+    {
+      "id": "q4_py_33_json_canonical",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 133,
+      "wall_s": 3.587,
+      "tps": 37.07,
+      "err": ""
+    },
+    {
+      "id": "q4_py_34_chunk_text_chars",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 114,
+      "wall_s": 3.03,
+      "tps": 37.63,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_35_bloom_filter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 240,
+      "wall_s": 6.003,
+      "tps": 39.98,
+      "err": ""
+    },
+    {
+      "id": "q4_py_36_weighted_reservoir",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 198,
+      "wall_s": 5.11,
+      "tps": 38.75,
+      "err": ""
+    },
+    {
+      "id": "q4_py_37_retry_backoff",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 90,
+      "wall_s": 2.455,
+      "tps": 36.66,
+      "err": "elays2.append)\nValueError: x\n\nDuring handling of the above exception, another exception occurred:\n\nT"
+    },
+    {
+      "id": "q4_py_38_markdown_table_parse",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 218,
+      "wall_s": 5.458,
+      "tps": 39.94,
+      "err": ""
+    },
+    {
+      "id": "q4_py_39_segment_tree_sum",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 236,
+      "wall_s": 5.848,
+      "tps": 40.36,
+      "err": ""
+    },
+    {
+      "id": "q4_py_40_spec_accept_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 319,
+      "wall_s": 7.991,
+      "tps": 39.92,
+      "err": ""
+    }
+  ],
+  "spec_50": [
+    {
+      "id": "qg6_c01_dijkstra_k_stops",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 175,
+      "wall_s": 2.011,
+      "tps": 87.02,
+      "err": ""
+    },
+    {
+      "id": "qg6_c02_trie_wildcard_search",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 631,
+      "wall_s": 7.196,
+      "tps": 87.69,
+      "err": ""
+    },
+    {
+      "id": "qg6_c03_k_way_merge_dedup",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 409,
+      "wall_s": 4.978,
+      "tps": 82.16,
+      "err": ""
+    },
+    {
+      "id": "qg6_c04_expr_calc_parens",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 700,
+      "wall_s": 7.144,
+      "tps": 97.99,
+      "err": ""
+    },
+    {
+      "id": "qg6_c05_token_bucket_limiter",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 290,
+      "wall_s": 3.028,
+      "tps": 95.77,
+      "err": ""
+    },
+    {
+      "id": "qg6_c06_bugfix_ring_buffer",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 673,
+      "wall_s": 7.918,
+      "tps": 85.0,
+      "err": ""
+    },
+    {
+      "id": "qg6_c07_toposort_lex_smallest",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 219,
+      "wall_s": 2.112,
+      "tps": 103.7,
+      "err": ""
+    },
+    {
+      "id": "qg6_c08_sparse_table_rmq",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 253,
+      "wall_s": 2.653,
+      "tps": 95.35,
+      "err": ""
+    },
+    {
+      "id": "qg6_c09_csv_rfc4180_parser",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 354,
+      "wall_s": 3.456,
+      "tps": 102.42,
+      "err": ""
+    },
+    {
+      "id": "qg6_c10_consistent_hash_ring",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "ctoks": 497,
+      "wall_s": 5.009,
+      "tps": 99.23,
+      "err": ""
+    },
+    {
+      "id": "q4_py_01_trie_prefix",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 358,
+      "wall_s": 3.62,
+      "tps": 98.91,
+      "err": "696hw4o.py\", line 58, in <module>\n    assert t.count_prefix(\"app\") == 4\n           ^^^^^^^^^^^^^^^^^"
+    },
+    {
+      "id": "q4_py_02_dsu_rollback",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 240,
+      "wall_s": 2.148,
+      "tps": 111.73,
+      "err": ""
+    },
+    {
+      "id": "q4_py_03_cron_next",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 392,
+      "wall_s": 4.34,
+      "tps": 90.32,
+      "err": ""
+    },
+    {
+      "id": "q4_py_04_rle_codec",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 314,
+      "wall_s": 3.474,
+      "tps": 90.39,
+      "err": ""
+    },
+    {
+      "id": "q4_py_05_lfu_cache",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 434,
+      "wall_s": 5.053,
+      "tps": 85.89,
+      "err": " 53, in <module>\n    c.put(4, 40)\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_06_semver_sort",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 263,
+      "wall_s": 3.978,
+      "tps": 66.11,
+      "err": ""
+    },
+    {
+      "id": "q4_py_07_matrix_spiral",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 226,
+      "wall_s": 2.206,
+      "tps": 102.47,
+      "err": ""
+    },
+    {
+      "id": "q4_py_08_levenshtein",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 222,
+      "wall_s": 2.809,
+      "tps": 79.03,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_09_median_stream",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 307,
+      "wall_s": 3.723,
+      "tps": 82.47,
+      "err": ""
+    },
+    {
+      "id": "q4_py_10_circuit_breaker",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 314,
+      "wall_s": 3.184,
+      "tps": 98.63,
+      "err": ""
+    },
+    {
+      "id": "q4_py_11_bpe_merge_step",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 311,
+      "wall_s": 3.542,
+      "tps": 87.8,
+      "err": ""
+    },
+    {
+      "id": "q4_py_12_consistent_hash",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 332,
+      "wall_s": 3.261,
+      "tps": 101.8,
+      "err": ""
+    },
+    {
+      "id": "q4_py_13_flatten_dict",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 300,
+      "wall_s": 3.785,
+      "tps": 79.27,
+      "err": ""
+    },
+    {
+      "id": "q4_py_14_rate_limiter_sliding",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 177,
+      "wall_s": 2.427,
+      "tps": 72.94,
+      "err": ""
+    },
+    {
+      "id": "q4_py_15_min_meeting_rooms",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 145,
+      "wall_s": 2.157,
+      "tps": 67.24,
+      "err": ""
+    },
+    {
+      "id": "q4_py_16_bit_packer_4bit",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 368,
+      "wall_s": 4.754,
+      "tps": 77.4,
+      "err": "gn/T/tmp9kyn0s3y.py\", line 37, in <module>\n    assert unpack_u4(b, len(arr)) == arr\n           ^^^^^"
+    },
+    {
+      "id": "q4_py_17_topological_kahn_lex",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 243,
+      "wall_s": 2.51,
+      "tps": 96.83,
+      "err": ""
+    },
+    {
+      "id": "q4_py_18_csv_smart_parser",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 264,
+      "wall_s": 3.112,
+      "tps": 84.84,
+      "err": ""
+    },
+    {
+      "id": "q4_py_19_weighted_round_robin",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 604,
+      "wall_s": 9.042,
+      "tps": 66.8,
+      "err": ""
+    },
+    {
+      "id": "q4_py_20_longest_increasing_subseq",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 191,
+      "wall_s": 2.056,
+      "tps": 92.9,
+      "err": ""
+    },
+    {
+      "id": "q4_py_21_kv_snapshot_diff",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 112,
+      "wall_s": 1.283,
+      "tps": 87.3,
+      "err": ""
+    },
+    {
+      "id": "q4_py_22_ring_buffer",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 296,
+      "wall_s": 3.343,
+      "tps": 88.55,
+      "err": ""
+    },
+    {
+      "id": "q4_py_23_roman_convert",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 597,
+      "wall_s": 7.404,
+      "tps": 80.64,
+      "err": ""
+    },
+    {
+      "id": "q4_py_24_hmac_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 126,
+      "wall_s": 1.661,
+      "tps": 75.85,
+      "err": ""
+    },
+    {
+      "id": "q4_py_25_suffix_match_drafter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 149,
+      "wall_s": 2.0,
+      "tps": 74.49,
+      "err": ""
+    },
+    {
+      "id": "q4_py_26_quant_affine_sim",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 483,
+      "wall_s": 6.603,
+      "tps": 73.15,
+      "err": ""
+    },
+    {
+      "id": "q4_py_27_softmax_stable",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 101,
+      "wall_s": 1.561,
+      "tps": 64.72,
+      "err": ""
+    },
+    {
+      "id": "q4_py_28_k_way_merge",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 333,
+      "wall_s": 5.585,
+      "tps": 59.62,
+      "err": ""
+    },
+    {
+      "id": "q4_py_29_lru_stack_distance",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 128,
+      "wall_s": 1.807,
+      "tps": 70.83,
+      "err": ""
+    },
+    {
+      "id": "q4_py_30_valid_brackets_ext",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 256,
+      "wall_s": 3.567,
+      "tps": 71.76,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_31_wilson_ci",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 163,
+      "wall_s": 2.086,
+      "tps": 78.13,
+      "err": ""
+    },
+    {
+      "id": "q4_py_32_astar_grid",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 288,
+      "wall_s": 2.849,
+      "tps": 101.08,
+      "err": ""
+    },
+    {
+      "id": "q4_py_33_json_canonical",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 133,
+      "wall_s": 1.741,
+      "tps": 76.37,
+      "err": ""
+    },
+    {
+      "id": "q4_py_34_chunk_text_chars",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 114,
+      "wall_s": 1.383,
+      "tps": 82.46,
+      "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>"
+    },
+    {
+      "id": "q4_py_35_bloom_filter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 268,
+      "wall_s": 3.518,
+      "tps": 76.18,
+      "err": ""
+    },
+    {
+      "id": "q4_py_36_weighted_reservoir",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 194,
+      "wall_s": 2.78,
+      "tps": 69.77,
+      "err": ""
+    },
+    {
+      "id": "q4_py_37_retry_backoff",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "ctoks": 90,
+      "wall_s": 1.207,
+      "tps": 74.56,
+      "err": "elays2.append)\nValueError: x\n\nDuring handling of the above exception, another exception occurred:\n\nT"
+    },
+    {
+      "id": "q4_py_38_markdown_table_parse",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 210,
+      "wall_s": 2.462,
+      "tps": 85.31,
+      "err": ""
+    },
+    {
+      "id": "q4_py_39_segment_tree_sum",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 236,
+      "wall_s": 2.64,
+      "tps": 89.39,
+      "err": ""
+    },
+    {
+      "id": "q4_py_40_spec_accept_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "ctoks": 307,
+      "wall_s": 5.257,
+      "tps": 58.4,
+      "err": ""
+    }
+  ]
+}

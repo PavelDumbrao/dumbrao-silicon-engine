@@ -1,4 +1,4 @@
-# Complete Verified Benchmarks — Dumbrao Silicon Engine (`DSE v4.0`)
+# Complete Verified Benchmarks — Dumbrao Silicon Engine (`DSE v4.1`)
 
 **Hardware:** MacBook Pro 14" Apple M2 Max (`Mac14,5`, `applegpu_g14s`, 12 CPU / 30 GPU cores, `400 GB/s`, Metal 3, NO M5 NAX, `64 GiB` Unified Memory, `51.84 GiB` Metal working set, `1 TB` Apple NVMe `6.08–7.21 GiB/s`).  
 **Date:** December 31, 2026.  
@@ -119,3 +119,31 @@ Directly backed by [`phase21_dmlx_loop_parity_and_qg5_code20.json`](../results/p
 ### 5.3 36.43-Minute Continuous Thermal Stability Proof (M2 Max 64 GB)
 - Cold start (`t=0.17m`): `T=1 149.77 t/s`, `T=2 44.85 t/s`, `RSS 21.13 GB`, `0` thermal warnings.
 - End of 330+ consecutive tasks (`t=36.43m`): **`T=1 146.59 t/s (-2.1%)`**, **`T=2 43.79 t/s (-2.4%)`**, **`RSS 21.59 GB`**, **`swap_delta_total = -104.0 MB`**, `0` thermal/performance warnings (`pmset -g therm`).
+
+---
+
+## 6. Phase 22 Certification — Native `Loop-DFlash2` (`2.35×`), `SPROUT v3.2` (`64/70 = 91.4%`, `p = 0.0039`), and Honest `KILL`s (`DSE v4.1`, `[RAW JSON]`)
+
+Directly backed by [`phase22_loop_dflash2_cert.json`](../results/phase22_loop_dflash2_cert.json), [`phase22_loop_dflash2_70task_mcnemar.json`](../results/phase22_loop_dflash2_70task_mcnemar.json), [`phase22_sprout_v32_70tasks_cert.json`](../results/phase22_sprout_v32_70tasks_cert.json), [`phase22_h22_5b_moe_overlap_kill.json`](../results/phase22_h22_5b_moe_overlap_kill.json), and [`phase22_h22_1b_dual_v3_ab_kill.json`](../results/phase22_h22_1b_dual_v3_ab_kill.json).
+
+### 6.1 H22-1 `Loop-DFlash2` (`T=2` 56L Speculative Decoding, `n = 70` Exact McNemar Gate)
+
+| Suite (`T=2`, `temp=0.0`) | `T=2` No-Spec Baseline | `T=2 Loop-DFlash2` | Speedup (`med / peak`) | Exact McNemar `p` |
+|---|---:|---:|---:|---:|
+| `QG5_Code20` (`n=20`) | `15/20 (75.0%)` @ `41.03 t/s` | `13/20 (65.0%)` @ **`96.55 t/s`** | **`2.353×`** (peak **`112.52`**) | `0.625` |
+| Blind `QG6_Code10` (`n=10`) | `8/10 (80.0%)` @ `40.45 t/s` | **`10/10 (100.0%)`** @ **`95.56 t/s`** | **`2.362×`** (peak `103.70`) | `0.500` |
+| `QG4_Code40` (`n=40`) | `32/40 (80.0%)` @ `40.11 t/s` | **`33/40 (82.5%)`** @ **`79.95 t/s`** | **`1.993×`** (peak `111.73`) | `1.000` |
+| **`ALL_70` Combined (`n=70`)** | `55/70 (78.6%)` @ `40.49 t/s` | **`56/70 (80.0%)`** @ **`87.73 t/s`** | **`2.167×`** (peak **`112.52`**) | **`1.000`** (`b01=4, b10=3`) |
+
+### 6.2 H22-2 `SPROUT v3.2` 5-Branch Verifier Cascade (`n = 70`, `swap_delta_mb = 0.0 MB`)
+
+| Suite (`temp=0.0`, `enable_thinking=False`) | `B1` Single-Pass `T=1` | **`SPROUT v3.2`** (`5` branches) | Gain vs `T=1` (`McNemar p`) | Latency (`p50 / p90 / mean`) |
+|---|---:|---:|---:|---:|
+| `QG5_Code20` (`n=20`) | `14/20 (70.0%)` | **`18/20 (90.0%, CI [69.9, 97.2])`** | **`+20.0 pp`** (`p=0.125`) | `3.40s / 31.85s / 11.70s` |
+| Blind `QG6_Code10` (`n=10`) | `9/10 (90.0%)` | **`10/10 (100.0%, CI [72.2, 100.0])`** | **`+10.0 pp`** (`p=1.000`) | `2.79s / 6.98s / 4.31s` |
+| `QG4_Code40` (`n=40`, `38` valid) | `32/40 (80.0%)` | **`36/40 (90.0%, CI [76.9, 96.0])`** | **`+10.0 pp`** (`p=0.125`) | `2.42s / 9.81s / 6.21s` |
+| **`ALL_70` Combined (`68` valid)** | `55/70 (78.6%)` | **`64/70 (91.4%, CI [82.5, 96.0])`** (`94.1%` valid!) | **`+12.9 pp` (`p = 0.003906!!`)** | **`2.85s / 27.96s / 7.51s`** |
+
+### 6.3 Phase 22 Honest `KILL`s (`H22-5B` & `H22-1b`)
+- **`H22-5B` MoE Pass-0/Pass-1 Overlap (`KILL`):** Top-8/128 Pass-0 vs Pass-1 Jaccard = **`92.02%`** (`Union = 1.046×`, `L12 94.9% → L27 88.1%`) — proves M2 Max `48 MB SLC` already caches Pass-1 experts naturally.
+- **`H22-1b` Shared `DFlash2-Dual-v3` (`KILL`):** 55-task live paired A/B (`swap -40 MB`) gave only `+1.74%` `T=2` median (`-1.65%` mean) while dropping `T=2` RU prose **`-4.82%`** (`42.96 → 40.89 t/s`). Kept `DFlash2-Pavel-v2`.

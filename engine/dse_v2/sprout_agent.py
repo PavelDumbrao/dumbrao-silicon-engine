@@ -276,15 +276,16 @@ def sprout_solve(
     ws_str = str(payload.get("workspace_dir") or "").strip()
     verify_cmd = str(payload.get("verify_cmd") or "").strip()
     early_check_cmd = str(payload.get("early_check_cmd") or "").strip()
-    max_branches = max(1, min(8, int(payload.get("max_branches") or 3)))
-    enable_synthesis = bool(payload.get("enable_cross_branch_synthesis", True))
+    max_branches = max(1, min(8, int(payload.get("max_branches") or 5)))
+    enable_synthesis = bool(payload.get("enable_cross_branch_synthesis", False))
     parallel_explore = bool(payload.get("parallel_explore", False))
     chain = list(payload.get("escalate_chain") or ["fast"])
     think_on_retry = bool(payload.get("enable_thinking_on_retry", True))
     enable_loop_on_retry = bool(payload.get("enable_loop_on_retry", True))
-    # Default clean T=2 first when >=3 branches so Branch 1 explores 56L from first principles without Branch-0 anchoring,
-    # while Branch 2 applies diagnosed SPROUT rollback feedback at T=2!
+    # SPROUT v3.2 (certified 64/70 = 91.4%, McNemar p=0.0039, 10/10 Blind QG6, p50=2.85s):
+    # B1 T=1 -> B2 Clean T=2 -> B3 Error-Only T=2 -> B4 Surgical Debug-Patch T=2 -> B5 Bounded Plan->Code T=2!
     loop_clean_first = bool(payload.get("loop_clean_first", max_branches >= 3))
+    bounded_plan_code = bool(payload.get("bounded_plan_code", True))
     log_traj = bool(payload.get("log_trajectory", True))
 
     workspace_dir = Path(ws_str).resolve() if ws_str else None
@@ -294,6 +295,9 @@ def sprout_solve(
 
     branch_logs: list[dict[str, Any]] = []
     compact_failures: list[str] = []
+    error_only_cards: list[str] = []
+    last_failed_code: str = ""
+    last_failed_err: str = ""
     partial_candidates: list[dict[str, Any]] = []  # for Cross-Branch Synthesis!
     final_ok = False
     final_resp: dict[str, Any] = {}
@@ -457,6 +461,20 @@ def sprout_solve(
                     and target_profile == "fast"
                     and b_idx >= 1
                 )
+                is_surgical_patch_branch = (
+                    is_loop_t2_branch
+                    and loop_clean_first
+                    and b_idx == 3
+                    and bool(last_failed_code)
+                )
+                is_bounded_plan_branch = (
+                    is_loop_t2_branch
+                    and bounded_plan_code
+                    and b_idx == tier_branches - 1
+                    and tier_branches >= 4
+                    and think_on_retry
+                    and not is_surgical_patch_branch
+                )
                 if is_synth_branch:
                     top2 = sorted(partial_candidates, key=lambda x: (-x["passed"], x["failed"]))[:2]
                     synth_lines = [
@@ -469,13 +487,57 @@ def sprout_solve(
                         )
                     synth_lines.append("Рассуждай максимально кратко и обязательно выдай итоговое чистое решение/патч, проходящее ВСЕ проверки.")
                     msgs_k.append({"role": "user", "content": "\n".join(synth_lines)})
-                elif compact_failures and not (is_loop_t2_branch and b_idx == 1 and loop_clean_first):
+                elif is_surgical_patch_branch:
+                    # SPROUT v3.2 Branch 4: Targeted Surgical Debug-Patch on last failed code + exact traceback
+                    patch_prompt = (
+                        "[SPROUT SURGICAL DEBUG-PATCH]\n"
+                        "Ниже код предыдущей попытки, который почти работает, но упал на тесте:\n"
+                        f"```python\n{last_failed_code[:3200]}\n```\n"
+                        f"Точная ошибка:\n`{last_failed_err}`\n\n"
+                        "Найди конкретную причину этой ошибки (логика, граничный случай, индексация, scope/nonlocal, escape-символы, порядок операций) "
+                        "и верни ПОЛНЫЙ исправленный рабочий код/патч строго в нужном формате."
+                    )
+                    msgs_k.append({"role": "user", "content": patch_prompt})
+                elif is_bounded_plan_branch:
+                    # SPROUT v3.2 Branch 5 (Step 5a -> 5b): Bounded 2-Step Blueprint -> Code on T=2 (zero 2048-tok <think> cutoffs!)
+                    plan_req = copy.deepcopy(base_req)
+                    plan_msgs = copy.deepcopy(base_msgs)
+                    plan_msgs.append({
+                        "role": "user",
+                        "content": (
+                            "[SPROUT BOUNDED BLUEPRINT]\n"
+                            f"Предыдущие попытки падали с ошибками: {'; '.join((error_only_cards or compact_failures)[-3:])}\n"
+                            "НЕ пиши код сейчас. За 5-8 коротких пунктов распиши:\n"
+                            "1) Точный алгоритм, структуры данных и инварианты (0-based vs 1-based, сложность).\n"
+                            "2) Все коварные граничные случаи из условия и ошибок выше.\n"
+                            "3) Как именно избежать зафиксированных ошибок."
+                        ),
+                    })
+                    plan_req["messages"] = plan_msgs
+                    plan_req["loop_passes"] = 2
+                    plan_req["temperature"] = 0.0
+                    plan_req["max_tokens"] = 450
+                    plan_req["chat_template_kwargs"] = {"enable_thinking": False}
+                    plan_req["enable_thinking"] = False
+                    _, plan_resp, _ = executor(plan_req, target_profile)
+                    plan_txt = _extract_content(plan_resp)
+                    if plan_txt:
+                        msgs_k.append({"role": "assistant", "content": plan_txt})
+                        msgs_k.append({
+                            "role": "user",
+                            "content": "Отлично. Теперь строго по этому плану напиши полный, чистый, рабочий код/патч без лишнего текста.",
+                        })
+                    elif error_only_cards:
+                        msgs_k.append({"role": "user", "content": "\n".join(["[SPROUT CHECKPOINT ROLLBACK — ERROR-ONLY]"] + [f"- Попытка #{fi}: `{c}`" for fi, c in enumerate(error_only_cards[-2:], 1)])})
+                elif (error_only_cards or compact_failures) and not (is_loop_t2_branch and b_idx == 1 and loop_clean_first):
+                    # SPROUT v3.2 Branch 3: Error-Only Rollback (NO raw code fingerprint -> zero Branch-0 anchoring!)
+                    cards = (error_only_cards or compact_failures)[:2]
                     diag_lines = [
-                        "[SPROUT CHECKPOINT ROLLBACK]",
-                        "Предыдущие ветки откатились к чистому состоянию после провала автотестов. НЕ повторяй эти ошибки:",
+                        "[SPROUT CHECKPOINT ROLLBACK — ERROR-ONLY]",
+                        "Предыдущие попытки не прошли автотесты. Ниже зафиксированные ошибки (без старого кода, чтобы избежать неверного шаблона):",
                     ]
-                    for fi, fdesc in enumerate(compact_failures[-3:], 1):
-                        diag_lines.append(f"- Ветка #{fi}: {fdesc}")
+                    for fi, fdesc in enumerate(cards, 1):
+                        diag_lines.append(f"- Попытка #{fi}: `{fdesc}`")
                     diag_lines.append(
                         "Построй свежее, корректное решение с нуля, учитывая все граничные случаи и строго соблюдая формат."
                     )
@@ -488,16 +550,12 @@ def sprout_solve(
                         req_k["chat_template_kwargs"] = {"enable_thinking": False}
                         if target_profile == "fast":
                             req_k.setdefault("loop_passes", 1)
-                    elif is_loop_t2_branch and b_idx == 1 and (tier_branches == 2 or not think_on_retry or tier_branches >= 3):
-                        # SPROUT v3 Tier-1B: Native 56-layer T=2 Recurrence Escalation on SAME resident model (0 ms reload!)
+                    elif is_loop_t2_branch and (b_idx in (1, 2) or is_surgical_patch_branch or is_bounded_plan_branch):
+                        # SPROUT v3.2 Tier-1B..E: Greedy Native 56-layer Loop-DFlash2 T=2 on SAME resident model (0 ms reload!)
                         req_k["loop_passes"] = 2
                         req_k["temperature"] = 0.0
                         req_k["chat_template_kwargs"] = {"enable_thinking": False}
-                    elif is_loop_t2_branch and loop_clean_first and b_idx == 2 and (tier_branches == 3 or not think_on_retry):
-                        # SPROUT v3 Tier-1C: Greedy Diagnosed T=2 (56L) with compact rollback feedback (no noisy sampling!)
-                        req_k["loop_passes"] = 2
-                        req_k["temperature"] = 0.0
-                        req_k["chat_template_kwargs"] = {"enable_thinking": False}
+                        req_k["enable_thinking"] = False
                     elif b_idx < tier_branches - 1 or not think_on_retry:
                         if is_loop_t2_branch:
                             req_k["loop_passes"] = 2
@@ -550,7 +608,14 @@ def sprout_solve(
                     break
 
                 fp = _compact_code_fingerprint(code_used) if code_used else ""
-                err_one_line = " | ".join(reason.splitlines()[-3:])[:260]
+                err_one_line = " | ".join(reason.splitlines()[-4:])[:280]
+                if "TIMEOUT" in err_one_line.upper():
+                    err_one_line += " (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+                if err_one_line not in error_only_cards:
+                    error_only_cards.append(err_one_line)
+                if code_used:
+                    last_failed_code = code_used
+                    last_failed_err = err_one_line
                 compact_failures.append(f"ошибка `{err_one_line}`" + (f" (подход: {fp[:100]})" if fp else ""))
                 if not early_pruned and code_used:
                     partial_candidates.append({

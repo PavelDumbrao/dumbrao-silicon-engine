@@ -1,0 +1,905 @@
+{
+  "binary": "<DSE_HOME>/Lab/dsv41x/v21_phase12/dmlx-src/zig-out/bin/dmlx",
+  "bridge": "<DSE_HOME>/Models/adapters/qwen4_loop_bridge_v3/ckpt_best_alesha_v3.safetensors",
+  "dflash2": "<DSE_HOME>/Models/omlx-models/Qwen4-35B-A3B-Dflash2-Pavel-v2",
+  "swap_start_mb": 3522.12,
+  "g1_nospec_rss_gb": 21.0,
+  "g1_spec_rss_gb": 21.0,
+  "g1_t1_isolation_exact": true,
+  "g1_sse_t2_spec": {
+    "status": 200,
+    "events": 45,
+    "ttft_s": 0.187,
+    "wall_s": 0.536,
+    "exact_vs_nospec": true
+  },
+  "g1_sampled_smoke": [
+    {
+      "seed": 100,
+      "ok": true,
+      "ctoks": 96,
+      "tps_wall": 33.02,
+      "prefix": "Квантизация KV-кэша (сжатие ключей и значений с 16 до 8 или 4 бит) уменьшает объём Occupie"
+    },
+    {
+      "seed": 101,
+      "ok": true,
+      "ctoks": 96,
+      "tps_wall": 32.66,
+      "prefix": "Квантизация KV-кэша на Apple Silicon позволяет уменьшить объём памяти, занимаемый кэшем вн"
+    },
+    {
+      "seed": 102,
+      "ok": true,
+      "ctoks": 96,
+      "tps_wall": 35.94,
+      "prefix": "Квантизация KV-кэша (сжатие кэша ключей и значений с, например, FP16 до INT8/INT4) уменьша"
+    }
+  ],
+  "gate1_parity": {
+    "exact_count": 3,
+    "total": 7,
+    "all_exact": false,
+    "rows": {
+      "p0_short_code": {
+        "exact": true,
+        "first_diff_idx": -1,
+        "nospec_tps": 37.21,
+        "spec_tps": 81.42,
+        "speedup": 2.188,
+        "ctoks_nospec": 44,
+        "ctoks_spec": 44,
+        "diff_nospec_ctx": "",
+        "diff_spec_ctx": ""
+      },
+      "p1_ru_tech": {
+        "exact": false,
+        "first_diff_idx": 20,
+        "nospec_tps": 39.58,
+        "spec_tps": 39.52,
+        "speedup": 0.998,
+        "ctoks_nospec": 128,
+        "ctoks_spec": 128,
+        "diff_nospec_ctx": "Квантизация KV-кэша на Apple Silicon уменьшает объём памяти, занимаемый кэшем кл",
+        "diff_spec_ctx": "Квантизация KV-кэша (сжатие ключей и значений из 16-битного формата до 8-битного"
+      },
+      "p2_long_chunk_boundary": {
+        "exact": true,
+        "first_diff_idx": -1,
+        "nospec_tps": 24.82,
+        "spec_tps": 38.54,
+        "speedup": 1.553,
+        "ctoks_nospec": 94,
+        "ctoks_spec": 94,
+        "diff_nospec_ctx": "",
+        "diff_spec_ctx": ""
+      },
+      "qg5_c01_interval_merge_subtract": {
+        "exact": true,
+        "first_diff_idx": -1,
+        "nospec_tps": 42.36,
+        "spec_tps": 97.92,
+        "speedup": 2.312,
+        "ctoks_nospec": 294,
+        "ctoks_spec": 294,
+        "diff_nospec_ctx": "",
+        "diff_spec_ctx": ""
+      },
+      "qg5_c03_tarjan_scc_condensation": {
+        "exact": false,
+        "first_diff_idx": 410,
+        "nospec_tps": 42.84,
+        "spec_tps": 90.27,
+        "speedup": 2.107,
+        "ctoks_nospec": 512,
+        "ctoks_spec": 512,
+        "diff_nospec_ctx": "  # Iterative Tarjan\n        work = [(start, 0)]\n        while work:\n           ",
+        "diff_spec_ctx": "  # Iterative Tarjan's\n        work = [(start, 0)]\n        while work:\n         "
+      },
+      "qg5_c10_expression_parser_parens": {
+        "exact": false,
+        "first_diff_idx": 1099,
+        "nospec_tps": 42.02,
+        "spec_tps": 91.57,
+        "speedup": 2.179,
+        "ctoks_nospec": 460,
+        "ctoks_spec": 496,
+        "diff_nospec_ctx": "       while peek() in ('*', '/'):\n            op = consume()\n            right ",
+        "diff_spec_ctx": "       while peek() == '*':\n            consume()\n            right = parse_unar"
+      },
+      "qg5_c15_max_flow_dinic": {
+        "exact": false,
+        "first_diff_idx": 161,
+        "nospec_tps": 42.31,
+        "spec_tps": 102.32,
+        "speedup": 2.418,
+        "ctoks_nospec": 422,
+        "ctoks_spec": 401,
+        "diff_nospec_ctx": "_ in range(n)]\n\n    def add_edge(u, v, cap):\n        graph[u].append([v, cap, le",
+        "diff_spec_ctx": "_ in range(n)]\n\n    for u, v, c in edges:\n        graph[u].append([v, c, len(gra"
+      }
+    }
+  },
+  "gate2_prod": {
+    "arms": {
+      "T2_nospec_baseline": {
+        "code_passed": 15,
+        "code_total": 20,
+        "code_med_tps": 41.03,
+        "code_peak_tps": 42.74,
+        "ru_med_tps": 41.37,
+        "logic_med_tps": 41.12,
+        "all_med_tps": 41.19,
+        "code_total_wall_s": 197.51,
+        "rss_start_gb": 21.0,
+        "rss_end_gb": 21.12,
+        "swap_delta_mb": -8.0,
+        "code_rows": [
+          {
+            "id": "qg5_c01_interval_merge_subtract",
+            "ok": true,
+            "ctoks": 294,
+            "wall_s": 7.141,
+            "tps_wall": 41.17,
+            "err": ""
+          },
+          {
+            "id": "qg5_c02_cron_next_minute",
+            "ok": true,
+            "ctoks": 330,
+            "wall_s": 7.946,
+            "tps_wall": 41.53,
+            "err": ""
+          },
+          {
+            "id": "qg5_c03_tarjan_scc_condensation",
+            "ok": false,
+            "ctoks": 790,
+            "wall_s": 18.692,
+            "tps_wall": 42.26,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 105, i"
+          },
+          {
+            "id": "qg5_c04_wildcard_match_dp",
+            "ok": true,
+            "ctoks": 263,
+            "wall_s": 6.597,
+            "tps_wall": 39.87,
+            "err": ""
+          },
+          {
+            "id": "qg5_c05_lfu_cache_o1",
+            "ok": true,
+            "ctoks": 378,
+            "wall_s": 9.365,
+            "tps_wall": 40.36,
+            "err": ""
+          },
+          {
+            "id": "qg5_c06_min_window_subseq",
+            "ok": false,
+            "ctoks": 129,
+            "wall_s": 3.382,
+            "tps_wall": 38.14,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 18, in"
+          },
+          {
+            "id": "qg5_c07_median_two_sorted",
+            "ok": true,
+            "ctoks": 401,
+            "wall_s": 9.808,
+            "tps_wall": 40.88,
+            "err": ""
+          },
+          {
+            "id": "qg5_c08_regex_dot_star",
+            "ok": true,
+            "ctoks": 259,
+            "wall_s": 6.453,
+            "tps_wall": 40.14,
+            "err": ""
+          },
+          {
+            "id": "qg5_c09_word_ladder_all_shortest",
+            "ok": false,
+            "ctoks": 396,
+            "wall_s": 9.778,
+            "tps_wall": 40.5,
+            "err": "ck (most recent call last):\n  File \"<TMP_EXEC>\", line 63, in <modul"
+          },
+          {
+            "id": "qg5_c10_expression_parser_parens",
+            "ok": true,
+            "ctoks": 460,
+            "wall_s": 11.248,
+            "tps_wall": 40.89,
+            "err": ""
+          },
+          {
+            "id": "qg5_c11_fenwick_range_add_point",
+            "ok": true,
+            "ctoks": 350,
+            "wall_s": 8.652,
+            "tps_wall": 40.45,
+            "err": ""
+          },
+          {
+            "id": "qg5_c12_knapsack_reconstruct",
+            "ok": true,
+            "ctoks": 318,
+            "wall_s": 7.829,
+            "tps_wall": 40.62,
+            "err": ""
+          },
+          {
+            "id": "qg5_c13_kmp_all_overlaps",
+            "ok": true,
+            "ctoks": 243,
+            "wall_s": 6.012,
+            "tps_wall": 40.42,
+            "err": ""
+          },
+          {
+            "id": "qg5_c14_dsu_rollback",
+            "ok": true,
+            "ctoks": 321,
+            "wall_s": 7.78,
+            "tps_wall": 41.26,
+            "err": ""
+          },
+          {
+            "id": "qg5_c15_max_flow_dinic",
+            "ok": true,
+            "ctoks": 422,
+            "wall_s": 10.048,
+            "tps_wall": 42.0,
+            "err": ""
+          },
+          {
+            "id": "qg5_c16_alien_dictionary",
+            "ok": true,
+            "ctoks": 319,
+            "wall_s": 7.696,
+            "tps_wall": 41.45,
+            "err": ""
+          },
+          {
+            "id": "qg5_c17_sliding_window_median",
+            "ok": false,
+            "ctoks": 1024,
+            "wall_s": 23.956,
+            "tps_wall": 42.74,
+            "err": "  File \"<TMP_EXEC>\", line 1\n    ```python\n    ^\nSyntaxError: invali"
+          },
+          {
+            "id": "qg5_c18_csv_rfc4180_parser",
+            "ok": false,
+            "ctoks": 364,
+            "wall_s": 8.677,
+            "tps_wall": 41.95,
+            "err": "/j8/wrjshf5d3zd6qdv1m90gdx8m0000gn/T/tmpsvx387z7.py\", line 59, in <module>\n    assert parse_csv('\"a,b\",\"c\"\"d\",\"line1\\nli"
+          },
+          {
+            "id": "qg5_c19_bellman_ford_neg_cycle",
+            "ok": true,
+            "ctoks": 378,
+            "wall_s": 9.025,
+            "tps_wall": 41.88,
+            "err": ""
+          },
+          {
+            "id": "qg5_c20_json_patch_rfc6902",
+            "ok": true,
+            "ctoks": 742,
+            "wall_s": 17.421,
+            "tps_wall": 42.59,
+            "err": ""
+          }
+        ],
+        "extra_rows": [
+          {
+            "id": "qg5_r01",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 12.402,
+            "tps_wall": 41.28
+          },
+          {
+            "id": "qg5_r02",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 12.307,
+            "tps_wall": 41.6
+          },
+          {
+            "id": "qg5_r03",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 12.362,
+            "tps_wall": 41.42
+          },
+          {
+            "id": "qg5_r04",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 12.375,
+            "tps_wall": 41.37
+          },
+          {
+            "id": "qg5_r05",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 12.542,
+            "tps_wall": 40.82
+          },
+          {
+            "id": "qg5_l01_monty5",
+            "cat": "logic",
+            "ctoks": 512,
+            "wall_s": 12.451,
+            "tps_wall": 41.12
+          },
+          {
+            "id": "qg5_l02_bayes_two_tests",
+            "cat": "logic",
+            "ctoks": 436,
+            "wall_s": 10.583,
+            "tps_wall": 41.2
+          },
+          {
+            "id": "qg5_l03_derangements5",
+            "cat": "logic",
+            "ctoks": 183,
+            "wall_s": 4.7,
+            "tps_wall": 38.94
+          },
+          {
+            "id": "qg5_l04_catalan5",
+            "cat": "logic",
+            "ctoks": 275,
+            "wall_s": 6.743,
+            "tps_wall": 40.78
+          },
+          {
+            "id": "qg5_l05_mod_pow",
+            "cat": "logic",
+            "ctoks": 474,
+            "wall_s": 11.378,
+            "tps_wall": 41.66
+          }
+        ]
+      },
+      "T2_loop_dflash2": {
+        "code_passed": 13,
+        "code_total": 20,
+        "code_med_tps": 96.55,
+        "code_peak_tps": 112.52,
+        "ru_med_tps": 48.8,
+        "logic_med_tps": 81.42,
+        "all_med_tps": 92.01,
+        "code_total_wall_s": 88.46,
+        "rss_start_gb": 21.0,
+        "rss_end_gb": 21.12,
+        "swap_delta_mb": 0.0,
+        "code_rows": [
+          {
+            "id": "qg5_c01_interval_merge_subtract",
+            "ok": true,
+            "ctoks": 294,
+            "wall_s": 3.066,
+            "tps_wall": 95.9,
+            "err": ""
+          },
+          {
+            "id": "qg5_c02_cron_next_minute",
+            "ok": true,
+            "ctoks": 330,
+            "wall_s": 3.205,
+            "tps_wall": 102.97,
+            "err": ""
+          },
+          {
+            "id": "qg5_c03_tarjan_scc_condensation",
+            "ok": false,
+            "ctoks": 692,
+            "wall_s": 7.288,
+            "tps_wall": 94.95,
+            "err": "TIMEOUT"
+          },
+          {
+            "id": "qg5_c04_wildcard_match_dp",
+            "ok": true,
+            "ctoks": 263,
+            "wall_s": 3.33,
+            "tps_wall": 78.97,
+            "err": ""
+          },
+          {
+            "id": "qg5_c05_lfu_cache_o1",
+            "ok": true,
+            "ctoks": 499,
+            "wall_s": 5.354,
+            "tps_wall": 93.21,
+            "err": ""
+          },
+          {
+            "id": "qg5_c06_min_window_subseq",
+            "ok": false,
+            "ctoks": 180,
+            "wall_s": 2.112,
+            "tps_wall": 85.21,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 21, in"
+          },
+          {
+            "id": "qg5_c07_median_two_sorted",
+            "ok": true,
+            "ctoks": 410,
+            "wall_s": 4.049,
+            "tps_wall": 101.25,
+            "err": ""
+          },
+          {
+            "id": "qg5_c08_regex_dot_star",
+            "ok": true,
+            "ctoks": 232,
+            "wall_s": 2.87,
+            "tps_wall": 80.83,
+            "err": ""
+          },
+          {
+            "id": "qg5_c09_word_ladder_all_shortest",
+            "ok": false,
+            "ctoks": 385,
+            "wall_s": 3.793,
+            "tps_wall": 101.49,
+            "err": "ck (most recent call last):\n  File \"<TMP_EXEC>\", line 61, in <modul"
+          },
+          {
+            "id": "qg5_c10_expression_parser_parens",
+            "ok": false,
+            "ctoks": 496,
+            "wall_s": 5.305,
+            "tps_wall": 93.49,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 77, in"
+          },
+          {
+            "id": "qg5_c11_fenwick_range_add_point",
+            "ok": false,
+            "ctoks": 334,
+            "wall_s": 3.436,
+            "tps_wall": 97.2,
+            "err": "TIMEOUT"
+          },
+          {
+            "id": "qg5_c12_knapsack_reconstruct",
+            "ok": false,
+            "ctoks": 362,
+            "wall_s": 4.124,
+            "tps_wall": 87.78,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 44, in"
+          },
+          {
+            "id": "qg5_c13_kmp_all_overlaps",
+            "ok": true,
+            "ctoks": 234,
+            "wall_s": 2.217,
+            "tps_wall": 105.54,
+            "err": ""
+          },
+          {
+            "id": "qg5_c14_dsu_rollback",
+            "ok": true,
+            "ctoks": 321,
+            "wall_s": 2.853,
+            "tps_wall": 112.52,
+            "err": ""
+          },
+          {
+            "id": "qg5_c15_max_flow_dinic",
+            "ok": true,
+            "ctoks": 401,
+            "wall_s": 3.797,
+            "tps_wall": 105.61,
+            "err": ""
+          },
+          {
+            "id": "qg5_c16_alien_dictionary",
+            "ok": true,
+            "ctoks": 328,
+            "wall_s": 3.108,
+            "tps_wall": 105.54,
+            "err": ""
+          },
+          {
+            "id": "qg5_c17_sliding_window_median",
+            "ok": false,
+            "ctoks": 926,
+            "wall_s": 11.142,
+            "tps_wall": 83.11,
+            "err": "(most recent call last):\n  File \"<TMP_EXEC>\", line 115, in <module>"
+          },
+          {
+            "id": "qg5_c18_csv_rfc4180_parser",
+            "ok": true,
+            "ctoks": 369,
+            "wall_s": 3.567,
+            "tps_wall": 103.44,
+            "err": ""
+          },
+          {
+            "id": "qg5_c19_bellman_ford_neg_cycle",
+            "ok": true,
+            "ctoks": 378,
+            "wall_s": 4.013,
+            "tps_wall": 94.2,
+            "err": ""
+          },
+          {
+            "id": "qg5_c20_json_patch_rfc6902",
+            "ok": true,
+            "ctoks": 975,
+            "wall_s": 9.832,
+            "tps_wall": 99.16,
+            "err": ""
+          }
+        ],
+        "extra_rows": [
+          {
+            "id": "qg5_r01",
+            "cat": "ru",
+            "ctoks": 442,
+            "wall_s": 12.022,
+            "tps_wall": 36.77
+          },
+          {
+            "id": "qg5_r02",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 10.492,
+            "tps_wall": 48.8
+          },
+          {
+            "id": "qg5_r03",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 9.879,
+            "tps_wall": 51.83
+          },
+          {
+            "id": "qg5_r04",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 11.686,
+            "tps_wall": 43.81
+          },
+          {
+            "id": "qg5_r05",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 10.485,
+            "tps_wall": 48.83
+          },
+          {
+            "id": "qg5_l01_monty5",
+            "cat": "logic",
+            "ctoks": 469,
+            "wall_s": 8.018,
+            "tps_wall": 58.49
+          },
+          {
+            "id": "qg5_l02_bayes_two_tests",
+            "cat": "logic",
+            "ctoks": 402,
+            "wall_s": 4.937,
+            "tps_wall": 81.42
+          },
+          {
+            "id": "qg5_l03_derangements5",
+            "cat": "logic",
+            "ctoks": 330,
+            "wall_s": 4.346,
+            "tps_wall": 75.93
+          },
+          {
+            "id": "qg5_l04_catalan5",
+            "cat": "logic",
+            "ctoks": 275,
+            "wall_s": 3.028,
+            "tps_wall": 90.81
+          },
+          {
+            "id": "qg5_l05_mod_pow",
+            "cat": "logic",
+            "ctoks": 469,
+            "wall_s": 5.324,
+            "tps_wall": 88.09
+          }
+        ]
+      },
+      "T1_dflash2_ref": {
+        "code_passed": 14,
+        "code_total": 20,
+        "code_med_tps": 127.2,
+        "code_peak_tps": 146.37,
+        "ru_med_tps": 59.31,
+        "logic_med_tps": 108.8,
+        "all_med_tps": 120.65,
+        "code_total_wall_s": 69.51,
+        "rss_start_gb": 21.0,
+        "rss_end_gb": 21.54,
+        "swap_delta_mb": 0.0,
+        "code_rows": [
+          {
+            "id": "qg5_c01_interval_merge_subtract",
+            "ok": true,
+            "ctoks": 275,
+            "wall_s": 2.29,
+            "tps_wall": 120.11,
+            "err": ""
+          },
+          {
+            "id": "qg5_c02_cron_next_minute",
+            "ok": true,
+            "ctoks": 330,
+            "wall_s": 2.441,
+            "tps_wall": 135.2,
+            "err": ""
+          },
+          {
+            "id": "qg5_c03_tarjan_scc_condensation",
+            "ok": false,
+            "ctoks": 743,
+            "wall_s": 5.802,
+            "tps_wall": 128.06,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 88, in"
+          },
+          {
+            "id": "qg5_c04_wildcard_match_dp",
+            "ok": true,
+            "ctoks": 345,
+            "wall_s": 3.374,
+            "tps_wall": 102.25,
+            "err": ""
+          },
+          {
+            "id": "qg5_c05_lfu_cache_o1",
+            "ok": true,
+            "ctoks": 479,
+            "wall_s": 3.833,
+            "tps_wall": 124.98,
+            "err": ""
+          },
+          {
+            "id": "qg5_c06_min_window_subseq",
+            "ok": true,
+            "ctoks": 180,
+            "wall_s": 1.544,
+            "tps_wall": 116.57,
+            "err": ""
+          },
+          {
+            "id": "qg5_c07_median_two_sorted",
+            "ok": true,
+            "ctoks": 397,
+            "wall_s": 3.01,
+            "tps_wall": 131.9,
+            "err": ""
+          },
+          {
+            "id": "qg5_c08_regex_dot_star",
+            "ok": true,
+            "ctoks": 245,
+            "wall_s": 1.854,
+            "tps_wall": 132.17,
+            "err": ""
+          },
+          {
+            "id": "qg5_c09_word_ladder_all_shortest",
+            "ok": false,
+            "ctoks": 394,
+            "wall_s": 3.012,
+            "tps_wall": 130.81,
+            "err": "ck (most recent call last):\n  File \"<TMP_EXEC>\", line 63, in <modul"
+          },
+          {
+            "id": "qg5_c10_expression_parser_parens",
+            "ok": false,
+            "ctoks": 555,
+            "wall_s": 4.345,
+            "tps_wall": 127.73,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 78, in"
+          },
+          {
+            "id": "qg5_c11_fenwick_range_add_point",
+            "ok": false,
+            "ctoks": 323,
+            "wall_s": 2.717,
+            "tps_wall": 118.86,
+            "err": "TIMEOUT"
+          },
+          {
+            "id": "qg5_c12_knapsack_reconstruct",
+            "ok": true,
+            "ctoks": 452,
+            "wall_s": 4.509,
+            "tps_wall": 100.25,
+            "err": ""
+          },
+          {
+            "id": "qg5_c13_kmp_all_overlaps",
+            "ok": true,
+            "ctoks": 239,
+            "wall_s": 1.872,
+            "tps_wall": 127.65,
+            "err": ""
+          },
+          {
+            "id": "qg5_c14_dsu_rollback",
+            "ok": true,
+            "ctoks": 321,
+            "wall_s": 2.193,
+            "tps_wall": 146.37,
+            "err": ""
+          },
+          {
+            "id": "qg5_c15_max_flow_dinic",
+            "ok": true,
+            "ctoks": 422,
+            "wall_s": 2.936,
+            "tps_wall": 143.75,
+            "err": ""
+          },
+          {
+            "id": "qg5_c16_alien_dictionary",
+            "ok": false,
+            "ctoks": 385,
+            "wall_s": 3.038,
+            "tps_wall": 126.75,
+            "err": "Traceback (most recent call last):\n  File \"<TMP_EXEC>\", line 49, in"
+          },
+          {
+            "id": "qg5_c17_sliding_window_median",
+            "ok": false,
+            "ctoks": 768,
+            "wall_s": 7.298,
+            "tps_wall": 105.24,
+            "err": "sert sliding_medians([1,3,-1,-3,5,3,6,7], 3) == [1.0,-1.0,-1.0,3.0,5.0,6.0]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+          },
+          {
+            "id": "qg5_c18_csv_rfc4180_parser",
+            "ok": true,
+            "ctoks": 373,
+            "wall_s": 2.715,
+            "tps_wall": 137.36,
+            "err": ""
+          },
+          {
+            "id": "qg5_c19_bellman_ford_neg_cycle",
+            "ok": true,
+            "ctoks": 404,
+            "wall_s": 3.334,
+            "tps_wall": 121.18,
+            "err": ""
+          },
+          {
+            "id": "qg5_c20_json_patch_rfc6902",
+            "ok": true,
+            "ctoks": 905,
+            "wall_s": 7.392,
+            "tps_wall": 122.42,
+            "err": ""
+          }
+        ],
+        "extra_rows": [
+          {
+            "id": "qg5_r01",
+            "cat": "ru",
+            "ctoks": 402,
+            "wall_s": 7.994,
+            "tps_wall": 50.29
+          },
+          {
+            "id": "qg5_r02",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 8.633,
+            "tps_wall": 59.31
+          },
+          {
+            "id": "qg5_r03",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 6.991,
+            "tps_wall": 73.24
+          },
+          {
+            "id": "qg5_r04",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 8.78,
+            "tps_wall": 58.31
+          },
+          {
+            "id": "qg5_r05",
+            "cat": "ru",
+            "ctoks": 512,
+            "wall_s": 7.633,
+            "tps_wall": 67.08
+          },
+          {
+            "id": "qg5_l01_monty5",
+            "cat": "logic",
+            "ctoks": 512,
+            "wall_s": 5.942,
+            "tps_wall": 86.17
+          },
+          {
+            "id": "qg5_l02_bayes_two_tests",
+            "cat": "logic",
+            "ctoks": 439,
+            "wall_s": 4.035,
+            "tps_wall": 108.8
+          },
+          {
+            "id": "qg5_l03_derangements5",
+            "cat": "logic",
+            "ctoks": 232,
+            "wall_s": 2.224,
+            "tps_wall": 104.33
+          },
+          {
+            "id": "qg5_l04_catalan5",
+            "cat": "logic",
+            "ctoks": 377,
+            "wall_s": 3.015,
+            "tps_wall": 125.05
+          },
+          {
+            "id": "qg5_l05_mod_pow",
+            "cat": "logic",
+            "ctoks": 482,
+            "wall_s": 4.172,
+            "tps_wall": 115.52
+          }
+        ]
+      }
+    },
+    "t2_spec_vs_nospec_exact_code": "4/20",
+    "t2_spec_vs_nospec_exact_extra": "0/10",
+    "t2_spec_vs_nospec_exact_total": "4/30",
+    "mismatch_ids": [
+      "qg5_c03_tarjan_scc_condensation",
+      "qg5_c04_wildcard_match_dp",
+      "qg5_c05_lfu_cache_o1",
+      "qg5_c06_min_window_subseq",
+      "qg5_c07_median_two_sorted",
+      "qg5_c08_regex_dot_star",
+      "qg5_c09_word_ladder_all_shortest",
+      "qg5_c10_expression_parser_parens",
+      "qg5_c11_fenwick_range_add_point",
+      "qg5_c12_knapsack_reconstruct",
+      "qg5_c13_kmp_all_overlaps",
+      "qg5_c15_max_flow_dinic",
+      "qg5_c16_alien_dictionary",
+      "qg5_c17_sliding_window_median",
+      "qg5_c18_csv_rfc4180_parser",
+      "qg5_c20_json_patch_rfc6902",
+      "qg5_r01",
+      "qg5_r02",
+      "qg5_r03",
+      "qg5_r04",
+      "qg5_r05",
+      "qg5_l01_monty5",
+      "qg5_l02_bayes_two_tests",
+      "qg5_l03_derangements5",
+      "qg5_l04_catalan5",
+      "qg5_l05_mod_pow"
+    ],
+    "speedup_code": 2.353,
+    "speedup_ru": 1.18,
+    "speedup_logic": 1.98,
+    "speedup_all": 2.234
+  },
+  "swap_end_mb": 3514.12,
+  "swap_delta_total_mb": -8.0
+}

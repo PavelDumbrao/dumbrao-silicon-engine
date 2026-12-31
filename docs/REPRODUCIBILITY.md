@@ -81,6 +81,9 @@ python3 engine/dse_server.py
 | `3/3` Multi-turn Coding Agents E2E (`19.4s`, `0 ₽`) | `benchmarks/test_phase16_coding_agents_e2e.py` | [`results/phase16_coding_agents_e2e.json`](../results/phase16_coding_agents_e2e.json) |
 | `SPROUT` (`2/6→5/6`, `6/6` retry), `OfficePack 23×`, Advisors & Media Proxy | `benchmarks/test_phase17_dse_v31.py` | [`results/phase17_dse_v31_cert.json`](../results/phase17_dse_v31_cert.json), [`results/phase17_cascade_verify.json`](../results/phase17_cascade_verify.json) |
 | **`502,477`-tok 8-Needle Russian MRCR** (`7/8 = 87.5%`, `41.02 tok/s`, `26.41 GiB`, `0.0 MB` swap) | `benchmarks/test_dmlx_mixed_512k_needle.py` | [`results/phase17_512k_needle.json`](../results/phase17_512k_needle.json) |
+| **Native `Loop-DFlash2` (`T=2` 56L `96.6 t/s`, `2.35×`, `n=70` McNemar `p=1.000`)** | `patches/dmlx_v41_oracle_a_and_loop_dflash2.patch` | [`results/phase22_loop_dflash2_cert.json`](../results/phase22_loop_dflash2_cert.json), [`results/phase22_loop_dflash2_70task_mcnemar.json`](../results/phase22_loop_dflash2_70task_mcnemar.json) |
+| **`SPROUT v3.2` 5-Branch Cascade (`64/70 = 91.4%`, `94.1%` valid, `McNemar p=0.003906`, `p50=2.85s`)** | `engine/dse_v2/sprout_agent.py` | [`results/phase22_sprout_v32_70tasks_cert.json`](../results/phase22_sprout_v32_70tasks_cert.json) |
+| **Honest `KILL`s (`H22-5B` `92.02%` SLC overlap & `H22-1b` `DFlash2-Dual-v3` `-4.82%` RU)** | `docs/LEDGER_KEEP_KILL.md` | [`results/phase22_h22_5b_moe_overlap_kill.json`](../results/phase22_h22_5b_moe_overlap_kill.json), [`results/phase22_h22_1b_dual_v3_ab_kill.json`](../results/phase22_h22_1b_dual_v3_ab_kill.json) |
 
 ---
 

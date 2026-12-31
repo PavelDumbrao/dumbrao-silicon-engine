@@ -1,0 +1,1758 @@
+{
+  "url": "http://127.0.0.1:11435/v1/chat/completions",
+  "total_wall_s": 525.5,
+  "swap_start_mb": 3490.12,
+  "swap_end_mb": 3490.12,
+  "swap_delta_mb": 0.0,
+  "suites": {
+    "QG5_Code20": {
+      "n": 20,
+      "b1_t1_pass": 14,
+      "b1_t1_pct": 70.0,
+      "final_v32_pass": 18,
+      "final_v32_pct": 90.0,
+      "final_ci": [
+        69.9,
+        97.2
+      ],
+      "delta_pp_vs_t1": 20.0,
+      "mcnemar_vs_t1_p": 0.125,
+      "p50_wall_s": 3.402,
+      "p90_wall_s": 31.849,
+      "p95_wall_s": 49.98,
+      "mean_wall_s": 11.695,
+      "win_dist": {
+        "B1_T1": 14,
+        "B5_T2_PlanCode": 1,
+        "FAIL": 2,
+        "B3_T2_ErrOnly": 2,
+        "B2_T2_Clean": 1
+      },
+      "remaining_fails": [
+        "qg5_c09_word_ladder_all_shortest",
+        "qg5_c11_fenwick_range_add_point"
+      ]
+    },
+    "QG6_Code10": {
+      "n": 10,
+      "b1_t1_pass": 9,
+      "b1_t1_pct": 90.0,
+      "final_v32_pass": 10,
+      "final_v32_pct": 100.0,
+      "final_ci": [
+        72.2,
+        100.0
+      ],
+      "delta_pp_vs_t1": 10.0,
+      "mcnemar_vs_t1_p": 1.0,
+      "p50_wall_s": 2.786,
+      "p90_wall_s": 6.981,
+      "p95_wall_s": 12.606,
+      "mean_wall_s": 4.309,
+      "win_dist": {
+        "B1_T1": 9,
+        "B2_T2_Clean": 1
+      },
+      "remaining_fails": []
+    },
+    "QG4_Code40": {
+      "n": 40,
+      "b1_t1_pass": 32,
+      "b1_t1_pct": 80.0,
+      "final_v32_pass": 36,
+      "final_v32_pct": 90.0,
+      "final_ci": [
+        76.9,
+        96.0
+      ],
+      "delta_pp_vs_t1": 10.0,
+      "mcnemar_vs_t1_p": 0.125,
+      "p50_wall_s": 2.421,
+      "p90_wall_s": 9.813,
+      "p95_wall_s": 36.459,
+      "mean_wall_s": 6.212,
+      "win_dist": {
+        "FAIL": 4,
+        "B1_T1": 32,
+        "B2_T2_Clean": 2,
+        "B3_T2_ErrOnly": 1,
+        "B4_T2_Patch": 1
+      },
+      "remaining_fails": [
+        "q4_py_01_trie_prefix",
+        "q4_py_05_lfu_cache",
+        "q4_py_08_levenshtein",
+        "q4_py_30_valid_brackets_ext"
+      ]
+    },
+    "ALL_70": {
+      "n": 70,
+      "b1_t1_pass": 55,
+      "b1_t1_pct": 78.6,
+      "final_v32_pass": 64,
+      "final_v32_pct": 91.4,
+      "final_ci": [
+        82.5,
+        96.0
+      ],
+      "delta_pp_vs_t1": 12.9,
+      "mcnemar_vs_t1_p": 0.003906,
+      "p50_wall_s": 2.846,
+      "p90_wall_s": 27.96,
+      "p95_wall_s": 37.584,
+      "mean_wall_s": 7.507,
+      "win_dist": {
+        "B1_T1": 55,
+        "B5_T2_PlanCode": 1,
+        "FAIL": 6,
+        "B3_T2_ErrOnly": 3,
+        "B2_T2_Clean": 4,
+        "B4_T2_Patch": 1
+      },
+      "remaining_fails": [
+        "qg5_c09_word_ladder_all_shortest",
+        "qg5_c11_fenwick_range_add_point",
+        "q4_py_01_trie_prefix",
+        "q4_py_05_lfu_cache",
+        "q4_py_08_levenshtein",
+        "q4_py_30_valid_brackets_ext"
+      ]
+    }
+  },
+  "vs_v31": {
+    "v32_wins": 2,
+    "v31_wins": 0,
+    "mcnemar_p": 0.5
+  },
+  "rows": [
+    {
+      "id": "qg5_c01_interval_merge_subtract",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.338,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 275,
+          "wall_s": 2.309,
+          "tps": 119.09,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c02_cron_next_minute",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.467,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 330,
+          "wall_s": 2.437,
+          "tps": 135.43,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c03_tarjan_scc_condensation",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B5_T2_PlanCode",
+      "wall_s": 49.98,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 743,
+          "wall_s": 5.76,
+          "tps": 129.0,
+          "err": "File \"<TMP_EXEC>\", line 88, in <module> | assert sorted(comps) == [[0,1,2],[3,4],[5]] | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | "
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 692,
+          "wall_s": 7.299,
+          "tps": 94.8,
+          "err": "TIMEOUT (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 601,
+          "wall_s": 6.618,
+          "tps": 90.81,
+          "err": "File \"<TMP_EXEC>\", line 77, in <module> | assert sorted(comps) == [[0,1,2],[3,4],[5]] | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | "
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 579,
+          "wall_s": 5.069,
+          "tps": 114.22,
+          "err": "File \"<TMP_EXEC>\", line 75, in <module> | assert sorted(comps) == [[0,1,2],[3,4],[5]] | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | "
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 880,
+          "wall_s": 17.114,
+          "tps": 51.42,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c04_wildcard_match_dp",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.402,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 345,
+          "wall_s": 3.371,
+          "tps": 102.34,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c05_lfu_cache_o1",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.884,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 479,
+          "wall_s": 3.84,
+          "tps": 124.72,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c06_min_window_subseq",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.576,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 180,
+          "wall_s": 1.546,
+          "tps": 116.44,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c07_median_two_sorted",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.041,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 397,
+          "wall_s": 3.014,
+          "tps": 131.71,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c08_regex_dot_star",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.883,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 245,
+          "wall_s": 1.859,
+          "tps": 131.76,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c09_word_ladder_all_shortest",
+      "suite": "QG5_Code20",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 27.96,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 394,
+          "wall_s": 3.003,
+          "tps": 131.21,
+          "err": "File \"<TMP_EXEC>\", line 63, in <module> | assert shortest_ladders('hit', 'cog', ['hot','dot','dog','lot','log']) == [] | ^^^^^^"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 385,
+          "wall_s": 3.806,
+          "tps": 101.14,
+          "err": "File \"<TMP_EXEC>\", line 61, in <module> | assert shortest_ladders('hit', 'cog', ['hot','dot','dog','lot','log']) == [] | ^^^^^^"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 347,
+          "wall_s": 4.688,
+          "tps": 74.02,
+          "err": "File \"<TMP_EXEC>\", line 50, in <module> | assert res == [['hit','hot','dot','dog','cog'], ['hit','hot','lot','log','cog']] | ^^"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 347,
+          "wall_s": 3.462,
+          "tps": 100.24,
+          "err": "File \"<TMP_EXEC>\", line 50, in <module> | assert res == [['hit','hot','dot','dog','cog'], ['hit','hot','lot','log','cog']] | ^^"
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 754,
+          "wall_s": 12.784,
+          "tps": 58.98,
+          "err": "File \"<TMP_EXEC>\", line 52, in <module> | assert res == [['hit','hot','dot','dog','cog'], ['hit','hot','lot','log','cog']] | ^^"
+        }
+      ]
+    },
+    {
+      "id": "qg5_c10_expression_parser_parens",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B3_T2_ErrOnly",
+      "wall_s": 14.936,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 555,
+          "wall_s": 4.434,
+          "tps": 125.17,
+          "err": "File \"<TMP_EXEC>\", line 78, in <module> | assert eval_expr('3 + 2 * 2') == 7 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 496,
+          "wall_s": 5.384,
+          "tps": 92.12,
+          "err": "File \"<TMP_EXEC>\", line 77, in <module> | assert eval_expr('3 + 2 * 2') == 7 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 420,
+          "wall_s": 5.027,
+          "tps": 83.55,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c11_fenwick_range_add_point",
+      "suite": "QG5_Code20",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 58.701,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 323,
+          "wall_s": 2.639,
+          "tps": 122.42,
+          "err": "TIMEOUT (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 334,
+          "wall_s": 3.502,
+          "tps": 95.38,
+          "err": "TIMEOUT (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 332,
+          "wall_s": 3.727,
+          "tps": 89.07,
+          "err": "TIMEOUT (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 332,
+          "wall_s": 2.984,
+          "tps": 111.26,
+          "err": "TIMEOUT (check infinite loop, 0-based bit/index step, or algorithmic complexity)"
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 794,
+          "wall_s": 13.778,
+          "tps": 57.63,
+          "err": "File \"<TMP_EXEC>\", line 33, in <module> | assert ft.range_sum(2, 4) == 3 + 1 + 1 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionE"
+        }
+      ]
+    },
+    {
+      "id": "qg5_c12_knapsack_reconstruct",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 4.494,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 452,
+          "wall_s": 4.463,
+          "tps": 101.28,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c13_kmp_all_overlaps",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.926,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 239,
+          "wall_s": 1.893,
+          "tps": 126.27,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c14_dsu_rollback",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.225,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 321,
+          "wall_s": 2.198,
+          "tps": 146.04,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c15_max_flow_dinic",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.997,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 422,
+          "wall_s": 2.953,
+          "tps": 142.91,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c16_alien_dictionary",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B2_T2_Clean",
+      "wall_s": 6.276,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 385,
+          "wall_s": 3.046,
+          "tps": 126.38,
+          "err": "File \"<TMP_EXEC>\", line 49, in <module> | assert alien_order(['abc','ab']) == '' | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionE"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 328,
+          "wall_s": 3.139,
+          "tps": 104.49,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c17_sliding_window_median",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B3_T2_ErrOnly",
+      "wall_s": 31.849,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 768,
+          "wall_s": 7.31,
+          "tps": 105.06,
+          "err": "File \"<TMP_EXEC>\", line 72, in sliding_medians | to_remove[nums[i - k]] -= 1 | ~~~~~~~~~^^^^^^^^^^^^^ | KeyError: 5"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 926,
+          "wall_s": 11.512,
+          "tps": 80.44,
+          "err": "File \"<TMP_EXEC>\", line 115, in <module> | assert sliding_medians([1,3,-1,-3,5,3,6,7], 3) == [1.0,-1.0,-1.0,3.0,5.0,6.0] | ^^^^"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 910,
+          "wall_s": 12.839,
+          "tps": 70.88,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c18_csv_rfc4180_parser",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.846,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 373,
+          "wall_s": 2.822,
+          "tps": 132.19,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c19_bellman_ford_neg_cycle",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.445,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 404,
+          "wall_s": 3.413,
+          "tps": 118.37,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg5_c20_json_patch_rfc6902",
+      "suite": "QG5_Code20",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 7.676,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 905,
+          "wall_s": 7.641,
+          "tps": 118.45,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c01_dijkstra_k_stops",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.613,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 173,
+          "wall_s": 1.584,
+          "tps": 109.2,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c02_trie_wildcard_search",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B2_T2_Clean",
+      "wall_s": 12.606,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 571,
+          "wall_s": 5.135,
+          "tps": 111.21,
+          "err": "File \"<TMP_EXEC>\", line 77, in <module> | assert d.search('b.d') is True | ^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 631,
+          "wall_s": 7.425,
+          "tps": 84.99,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c03_k_way_merge_dedup",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.448,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 157,
+          "wall_s": 1.41,
+          "tps": 111.38,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c04_expr_calc_parens",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 6.396,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 759,
+          "wall_s": 6.371,
+          "tps": 119.12,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c05_token_bucket_limiter",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.369,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 290,
+          "wall_s": 2.347,
+          "tps": 123.57,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c06_bugfix_ring_buffer",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 6.981,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 737,
+          "wall_s": 6.954,
+          "tps": 105.99,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c07_toposort_lex_smallest",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.685,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 219,
+          "wall_s": 1.657,
+          "tps": 132.15,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c08_sparse_table_rmq",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.268,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 405,
+          "wall_s": 3.245,
+          "tps": 124.8,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c09_csv_rfc4180_parser",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.786,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 354,
+          "wall_s": 2.764,
+          "tps": 128.05,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "qg6_c10_consistent_hash_ring",
+      "suite": "QG6_Code10",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.939,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 500,
+          "wall_s": 3.904,
+          "tps": 128.08,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_01_trie_prefix",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 29.232,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 369,
+          "wall_s": 2.884,
+          "tps": 127.96,
+          "err": "File \"<TMP_EXEC>\", line 29, in count_prefix | if '*' in current: | ^^^^^^^^^^^^^^ | TypeError: argument of type 'bool' is not i"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 358,
+          "wall_s": 3.632,
+          "tps": 98.58,
+          "err": "File \"<TMP_EXEC>\", line 29, in count_prefix | if '*' in current: | ^^^^^^^^^^^^^^ | TypeError: argument of type 'bool' is not i"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 374,
+          "wall_s": 4.744,
+          "tps": 78.84,
+          "err": "File \"<TMP_EXEC>\", line 60, in <module> | assert t.count_prefix(\"app\") == 4 | ^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 374,
+          "wall_s": 3.531,
+          "tps": 105.91,
+          "err": "File \"<TMP_EXEC>\", line 60, in <module> | assert t.count_prefix(\"app\") == 4 | ^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 800,
+          "wall_s": 14.309,
+          "tps": 55.91,
+          "err": "File \"<TMP_EXEC>\", line 61, in <module> | assert t.count_prefix(\"app\") == 4 | ^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        }
+      ]
+    },
+    {
+      "id": "q4_py_02_dsu_rollback",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.876,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 270,
+          "wall_s": 1.847,
+          "tps": 146.17,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_03_cron_next",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.371,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 389,
+          "wall_s": 3.347,
+          "tps": 116.21,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_04_rle_codec",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.321,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 271,
+          "wall_s": 2.294,
+          "tps": 118.14,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_05_lfu_cache",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 36.459,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 497,
+          "wall_s": 4.361,
+          "tps": 113.98,
+          "err": "File \"<TMP_EXEC>\", line 47, in _update_freq | del self.freq_to_keys[old_freq][key] | ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^ | KeyErro"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 434,
+          "wall_s": 5.098,
+          "tps": 85.13,
+          "err": "File \"<TMP_EXEC>\", line 37, in put | evict_key, _ = self.freq_to_keys[self.min_freq].popitem(last=False) | ^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 371,
+          "wall_s": 4.813,
+          "tps": 77.08,
+          "err": "File \"<TMP_EXEC>\", line 50, in <module> | assert c.get(1) == 10 and c.get(3) == -1 and c.get(4) == 40 | ^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 382,
+          "wall_s": 3.925,
+          "tps": 97.32,
+          "err": "File \"<TMP_EXEC>\", line 51, in <module> | assert c.get(1) == 10 and c.get(3) == -1 and c.get(4) == 40 | ^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 947,
+          "wall_s": 18.074,
+          "tps": 52.4,
+          "err": "File \"<TMP_EXEC>\", line 61, in <module> | assert c.get(1) == 10 and c.get(3) == -1 and c.get(4) == 40 | ^^^^^^^^^^^^^^^^^^^^^^^"
+        }
+      ]
+    },
+    {
+      "id": "q4_py_06_semver_sort",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 4.504,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 343,
+          "wall_s": 4.478,
+          "tps": 76.59,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_07_matrix_spiral",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.678,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 226,
+          "wall_s": 1.657,
+          "tps": 136.39,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_08_levenshtein",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 38.427,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 232,
+          "wall_s": 2.133,
+          "tps": 108.78,
+          "err": "File \"<TMP_EXEC>\", line 28, in <module> | assert edit_distance(\"алгоритм\", \"логарифм\") == 3 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 222,
+          "wall_s": 2.778,
+          "tps": 79.91,
+          "err": "File \"<TMP_EXEC>\", line 28, in <module> | assert edit_distance(\"алгоритм\", \"логарифм\") == 3 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 157,
+          "wall_s": 2.436,
+          "tps": 64.45,
+          "err": "File \"<TMP_EXEC>\", line 17, in <module> | assert edit_distance(\"алгоритм\", \"логарифм\") == 3 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 1024,
+          "wall_s": 17.67,
+          "tps": 57.95,
+          "err": "тановке `a` становится длиннее, а `b` — короче. Алгоритм использует `len(b)` для инициализации `prev`, что правильно. Однако ошибка не в этом. | ^ | SyntaxError: invalid character "
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 575,
+          "wall_s": 13.264,
+          "tps": 43.35,
+          "err": "File \"<TMP_EXEC>\", line 16, in <module> | assert edit_distance(\"алгоритм\", \"логарифм\") == 3 | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        }
+      ]
+    },
+    {
+      "id": "q4_py_09_median_stream",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.856,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 317,
+          "wall_s": 2.818,
+          "tps": 112.47,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_10_circuit_breaker",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.421,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 316,
+          "wall_s": 2.394,
+          "tps": 131.99,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_11_bpe_merge_step",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.801,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 322,
+          "wall_s": 2.762,
+          "tps": 116.6,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_12_consistent_hash",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.53,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 332,
+          "wall_s": 2.493,
+          "tps": 133.15,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_13_flatten_dict",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.056,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 293,
+          "wall_s": 3.024,
+          "tps": 96.89,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_14_rate_limiter_sliding",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.41,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 152,
+          "wall_s": 1.375,
+          "tps": 110.53,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_15_min_meeting_rooms",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.017,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 115,
+          "wall_s": 0.991,
+          "tps": 116.06,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_16_bit_packer_4bit",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.662,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 421,
+          "wall_s": 3.636,
+          "tps": 115.8,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_17_topological_kahn_lex",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.106,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 266,
+          "wall_s": 2.07,
+          "tps": 128.51,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_18_csv_smart_parser",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.075,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 244,
+          "wall_s": 2.048,
+          "tps": 119.12,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_19_weighted_round_robin",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 6.292,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 652,
+          "wall_s": 6.264,
+          "tps": 104.08,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_20_longest_increasing_subseq",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.619,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 212,
+          "wall_s": 1.591,
+          "tps": 133.22,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_21_kv_snapshot_diff",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 0.96,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 112,
+          "wall_s": 0.932,
+          "tps": 120.13,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_22_ring_buffer",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B2_T2_Clean",
+      "wall_s": 6.51,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 373,
+          "wall_s": 3.274,
+          "tps": 113.94,
+          "err": "File \"<TMP_EXEC>\", line 43, in <module> | assert rb.items() == [3, 4, 5] | ^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 296,
+          "wall_s": 3.179,
+          "tps": 93.11,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_23_roman_convert",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 5.296,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 596,
+          "wall_s": 5.267,
+          "tps": 113.16,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_24_hmac_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.334,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 132,
+          "wall_s": 1.303,
+          "tps": 101.33,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_25_suffix_match_drafter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.676,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 274,
+          "wall_s": 2.655,
+          "tps": 103.19,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_26_quant_affine_sim",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 4.871,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 508,
+          "wall_s": 4.842,
+          "tps": 104.91,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_27_softmax_stable",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.142,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 101,
+          "wall_s": 1.121,
+          "tps": 90.1,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_28_k_way_merge",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B2_T2_Clean",
+      "wall_s": 9.813,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 369,
+          "wall_s": 4.474,
+          "tps": 82.48,
+          "err": "File \"<TMP_EXEC>\", line 9, in merge_sorted | val = next(it) | ^^^^^^^^ | TypeError: 'list' object is not an iterator"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 333,
+          "wall_s": 5.288,
+          "tps": 62.98,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_29_lru_stack_distance",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.297,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 128,
+          "wall_s": 1.275,
+          "tps": 100.39,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_30_valid_brackets_ext",
+      "suite": "QG4_Code40",
+      "ok": false,
+      "win_branch": null,
+      "wall_s": 37.584,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 238,
+          "wall_s": 2.067,
+          "tps": 115.14,
+          "err": "File \"<TMP_EXEC>\", line 40, in <module> | assert is_balanced_code('f(\"(\\\"(\", [1])') is True | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 256,
+          "wall_s": 3.319,
+          "tps": 77.14,
+          "err": "File \"<TMP_EXEC>\", line 41, in <module> | assert is_balanced_code('f(\"(\\\"(\", [1])') is True | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 223,
+          "wall_s": 3.101,
+          "tps": 71.92,
+          "err": "File \"<TMP_EXEC>\", line 33, in <module> | assert is_balanced_code('f(\"(\\\"(\", [1])') is True | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 1024,
+          "wall_s": 15.357,
+          "tps": 66.68,
+          "err": "File \"<TMP_EXEC>\", line 33, in <module> | assert is_balanced_code('f(\"(\\\"(\", [1])') is True | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        },
+        {
+          "name": "B5_T2_PlanCode",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 681,
+          "wall_s": 13.621,
+          "tps": 50.0,
+          "err": "File \"<TMP_EXEC>\", line 38, in <module> | assert is_balanced_code('f(\"(\\\"(\", [1])') is True | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        }
+      ]
+    },
+    {
+      "id": "q4_py_31_wilson_ci",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.652,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 191,
+          "wall_s": 1.632,
+          "tps": 117.02,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_32_astar_grid",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.061,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 291,
+          "wall_s": 2.025,
+          "tps": 143.68,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_33_json_canonical",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.289,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 133,
+          "wall_s": 1.224,
+          "tps": 108.68,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_34_chunk_text_chars",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B3_T2_ErrOnly",
+      "wall_s": 5.124,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 114,
+          "wall_s": 0.977,
+          "tps": 116.63,
+          "err": "File \"<TMP_EXEC>\", line 20, in <module> | assert chunks[0] == \"aaa\\n\\nbbb\" | ^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 114,
+          "wall_s": 1.229,
+          "tps": 92.76,
+          "err": "File \"<TMP_EXEC>\", line 20, in <module> | assert chunks[0] == \"aaa\\n\\nbbb\" | ^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 201,
+          "wall_s": 2.843,
+          "tps": 70.7,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_35_bloom_filter",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.139,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 240,
+          "wall_s": 2.109,
+          "tps": 113.79,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_36_weighted_reservoir",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 2.05,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 194,
+          "wall_s": 2.018,
+          "tps": 96.11,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_37_retry_backoff",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B4_T2_Patch",
+      "wall_s": 5.583,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": false,
+          "ctoks": 90,
+          "wall_s": 0.845,
+          "tps": 106.55,
+          "err": "File \"<TMP_EXEC>\", line 27, in <module> | assert delays2 == [1.0] | ^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B2_T2_Clean",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 90,
+          "wall_s": 1.065,
+          "tps": 84.5,
+          "err": "File \"<TMP_EXEC>\", line 27, in <module> | assert delays2 == [1.0] | ^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B3_T2_ErrOnly",
+          "lp": 2,
+          "ok": false,
+          "ctoks": 90,
+          "wall_s": 1.814,
+          "tps": 49.62,
+          "err": "File \"<TMP_EXEC>\", line 27, in <module> | assert delays2 == [1.0] | ^^^^^^^^^^^^^^^^ | AssertionError"
+        },
+        {
+          "name": "B4_T2_Patch",
+          "lp": 2,
+          "ok": true,
+          "ctoks": 100,
+          "wall_s": 1.756,
+          "tps": 56.95,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_38_markdown_table_parse",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.691,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 196,
+          "wall_s": 1.675,
+          "tps": 117.01,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_39_segment_tree_sum",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 1.859,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 236,
+          "wall_s": 1.836,
+          "tps": 128.52,
+          "err": ""
+        }
+      ]
+    },
+    {
+      "id": "q4_py_40_spec_accept_verify",
+      "suite": "QG4_Code40",
+      "ok": true,
+      "win_branch": "B1_T1",
+      "wall_s": 3.85,
+      "branches": [
+        {
+          "name": "B1_T1",
+          "lp": 1,
+          "ok": true,
+          "ctoks": 309,
+          "wall_s": 3.825,
+          "tps": 80.79,
+          "err": ""
+        }
+      ]
+    }
+  ]
+}
