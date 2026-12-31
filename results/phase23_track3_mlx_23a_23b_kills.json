@@ -1,0 +1,1703 @@
+{
+  "dse_loop_23a_mlx_v1": {
+    "tag": "dse_loop_23a_mlx_v1",
+    "bridge": "~/01-AI-Office/Lab/dsv41x/v28_phase23_dse_loop/mlx_23a_out/dse_loop_23a_mlx_final.safetensors",
+    "model_dir": "~/01-AI-Office/Models/dmlx-models/Qwen4-35B-A3B-Unbound-dmlx-Mixed",
+    "gate0": {
+      "t1_isolation_exact": true,
+      "t2_differs_from_t1": true
+    },
+    "gate1_2a": {
+      "rss_start_gb": 21.0,
+      "rss_end_gb": 21.12,
+      "swap_delta_mb": -104.06,
+      "ru_10_med_tps": 44.28,
+      "ru_10_cjk_leaks": 0,
+      "logic_5_med_tps": 77.85,
+      "suites": {
+        "QG5_Code20": {
+          "n": 20,
+          "ok": 9,
+          "pct": 45.0,
+          "ci": [
+            25.8,
+            65.8
+          ],
+          "med_tps": 100.37,
+          "peak_tps": 111.67,
+          "vs_alesha_b01": 3,
+          "vs_alesha_b10": 7,
+          "mcnemar_p": 0.34375
+        },
+        "QG6_Code10": {
+          "n": 10,
+          "ok": 7,
+          "pct": 70.0,
+          "ci": [
+            39.7,
+            89.2
+          ],
+          "med_tps": 97.19,
+          "peak_tps": 102.9,
+          "vs_alesha_b01": 0,
+          "vs_alesha_b10": 3,
+          "mcnemar_p": 0.25
+        },
+        "QG4_Code40": {
+          "n": 40,
+          "ok": 28,
+          "pct": 70.0,
+          "ci": [
+            54.6,
+            81.9
+          ],
+          "med_tps": 89.34,
+          "peak_tps": 110.98,
+          "vs_alesha_b01": 1,
+          "vs_alesha_b10": 6,
+          "mcnemar_p": 0.125
+        },
+        "ALL_70": {
+          "n": 70,
+          "ok": 44,
+          "pct": 62.9,
+          "ci": [
+            51.1,
+            73.2
+          ],
+          "med_tps": 93.62,
+          "peak_tps": 111.67,
+          "vs_alesha_b01": 4,
+          "vs_alesha_b10": 16,
+          "mcnemar_p": 0.011818
+        }
+      },
+      "rows": [
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c01_interval_merge_subtract",
+          "ok": true,
+          "ctoks": 294,
+          "tps": 93.64
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c02_cron_next_minute",
+          "ok": true,
+          "ctoks": 330,
+          "tps": 101.92
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c03_tarjan_scc_condensation",
+          "ok": true,
+          "ctoks": 499,
+          "tps": 101.18
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c04_wildcard_match_dp",
+          "ok": false,
+          "ctoks": 248,
+          "tps": 99.56
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c05_lfu_cache_o1",
+          "ok": false,
+          "ctoks": 407,
+          "tps": 90.27
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c06_min_window_subseq",
+          "ok": false,
+          "ctoks": 322,
+          "tps": 111.67
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c07_median_two_sorted",
+          "ok": true,
+          "ctoks": 419,
+          "tps": 101.24
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c08_regex_dot_star",
+          "ok": true,
+          "ctoks": 254,
+          "tps": 107.07
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c09_word_ladder_all_shortest",
+          "ok": false,
+          "ctoks": 242,
+          "tps": 94.9
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c10_expression_parser_parens",
+          "ok": true,
+          "ctoks": 434,
+          "tps": 96.7
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c11_fenwick_range_add_point",
+          "ok": false,
+          "ctoks": 311,
+          "tps": 96.51
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c12_knapsack_reconstruct",
+          "ok": true,
+          "ctoks": 315,
+          "tps": 105.78
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c13_kmp_all_overlaps",
+          "ok": true,
+          "ctoks": 234,
+          "tps": 102.07
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c14_dsu_rollback",
+          "ok": false,
+          "ctoks": 300,
+          "tps": 101.97
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c15_max_flow_dinic",
+          "ok": true,
+          "ctoks": 401,
+          "tps": 104.35
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c16_alien_dictionary",
+          "ok": false,
+          "ctoks": 346,
+          "tps": 93.6
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c17_sliding_window_median",
+          "ok": false,
+          "ctoks": 381,
+          "tps": 87.54
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c18_csv_rfc4180_parser",
+          "ok": false,
+          "ctoks": 347,
+          "tps": 103.62
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c19_bellman_ford_neg_cycle",
+          "ok": false,
+          "ctoks": 278,
+          "tps": 89.44
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c20_json_patch_rfc6902",
+          "ok": false,
+          "ctoks": 899,
+          "tps": 91.69
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c01_dijkstra_k_stops",
+          "ok": true,
+          "ctoks": 156,
+          "tps": 83.0
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c02_trie_wildcard_search",
+          "ok": false,
+          "ctoks": 409,
+          "tps": 81.88
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c03_k_way_merge_dedup",
+          "ok": false,
+          "ctoks": 149,
+          "tps": 90.22
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c04_expr_calc_parens",
+          "ok": true,
+          "ctoks": 688,
+          "tps": 98.87
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c05_token_bucket_limiter",
+          "ok": true,
+          "ctoks": 292,
+          "tps": 89.56
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c06_bugfix_ring_buffer",
+          "ok": true,
+          "ctoks": 435,
+          "tps": 100.58
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c07_toposort_lex_smallest",
+          "ok": true,
+          "ctoks": 234,
+          "tps": 100.02
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c08_sparse_table_rmq",
+          "ok": true,
+          "ctoks": 302,
+          "tps": 97.39
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c09_csv_rfc4180_parser",
+          "ok": true,
+          "ctoks": 390,
+          "tps": 102.9
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c10_consistent_hash_ring",
+          "ok": false,
+          "ctoks": 452,
+          "tps": 96.99
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_01_trie_prefix",
+          "ok": false,
+          "ctoks": 377,
+          "tps": 98.48
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_02_dsu_rollback",
+          "ok": true,
+          "ctoks": 269,
+          "tps": 110.98
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_03_cron_next",
+          "ok": true,
+          "ctoks": 457,
+          "tps": 93.33
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_04_rle_codec",
+          "ok": true,
+          "ctoks": 307,
+          "tps": 95.56
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_05_lfu_cache",
+          "ok": false,
+          "ctoks": 392,
+          "tps": 94.1
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_06_semver_sort",
+          "ok": true,
+          "ctoks": 167,
+          "tps": 72.42
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_07_matrix_spiral",
+          "ok": true,
+          "ctoks": 235,
+          "tps": 103.81
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_08_levenshtein",
+          "ok": false,
+          "ctoks": 203,
+          "tps": 84.03
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_09_median_stream",
+          "ok": true,
+          "ctoks": 269,
+          "tps": 93.89
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_10_circuit_breaker",
+          "ok": true,
+          "ctoks": 333,
+          "tps": 95.63
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_11_bpe_merge_step",
+          "ok": true,
+          "ctoks": 245,
+          "tps": 94.34
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_12_consistent_hash",
+          "ok": true,
+          "ctoks": 271,
+          "tps": 86.71
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_13_flatten_dict",
+          "ok": true,
+          "ctoks": 207,
+          "tps": 93.21
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_14_rate_limiter_sliding",
+          "ok": true,
+          "ctoks": 153,
+          "tps": 92.83
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_15_min_meeting_rooms",
+          "ok": true,
+          "ctoks": 118,
+          "tps": 90.1
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_16_bit_packer_4bit",
+          "ok": false,
+          "ctoks": 312,
+          "tps": 87.22
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_17_topological_kahn_lex",
+          "ok": true,
+          "ctoks": 203,
+          "tps": 91.75
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_18_csv_smart_parser",
+          "ok": true,
+          "ctoks": 211,
+          "tps": 97.32
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_19_weighted_round_robin",
+          "ok": false,
+          "ctoks": 237,
+          "tps": 77.73
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_20_longest_increasing_subseq",
+          "ok": false,
+          "ctoks": 497,
+          "tps": 95.42
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_21_kv_snapshot_diff",
+          "ok": true,
+          "ctoks": 108,
+          "tps": 92.12
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_22_ring_buffer",
+          "ok": true,
+          "ctoks": 345,
+          "tps": 84.12
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_23_roman_convert",
+          "ok": true,
+          "ctoks": 543,
+          "tps": 94.41
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_24_hmac_verify",
+          "ok": true,
+          "ctoks": 114,
+          "tps": 78.73
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_25_suffix_match_drafter",
+          "ok": true,
+          "ctoks": 164,
+          "tps": 78.56
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_26_quant_affine_sim",
+          "ok": false,
+          "ctoks": 229,
+          "tps": 78.13
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_27_softmax_stable",
+          "ok": true,
+          "ctoks": 84,
+          "tps": 70.55
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_28_k_way_merge",
+          "ok": false,
+          "ctoks": 150,
+          "tps": 88.59
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_29_lru_stack_distance",
+          "ok": false,
+          "ctoks": 99,
+          "tps": 73.8
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_30_valid_brackets_ext",
+          "ok": false,
+          "ctoks": 274,
+          "tps": 97.45
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_31_wilson_ci",
+          "ok": true,
+          "ctoks": 163,
+          "tps": 84.16
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_32_astar_grid",
+          "ok": true,
+          "ctoks": 283,
+          "tps": 109.88
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_33_json_canonical",
+          "ok": true,
+          "ctoks": 115,
+          "tps": 76.39
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_34_chunk_text_chars",
+          "ok": false,
+          "ctoks": 118,
+          "tps": 84.22
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_35_bloom_filter",
+          "ok": true,
+          "ctoks": 248,
+          "tps": 87.28
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_36_weighted_reservoir",
+          "ok": true,
+          "ctoks": 166,
+          "tps": 80.73
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_37_retry_backoff",
+          "ok": true,
+          "ctoks": 100,
+          "tps": 82.51
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_38_markdown_table_parse",
+          "ok": false,
+          "ctoks": 198,
+          "tps": 84.49
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_39_segment_tree_sum",
+          "ok": true,
+          "ctoks": 204,
+          "tps": 100.02
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_40_spec_accept_verify",
+          "ok": true,
+          "ctoks": 102,
+          "tps": 72.88
+        }
+      ]
+    }
+  },
+  "dse_loop_23a_warmalign_s40": {
+    "tag": "dse_loop_23a_warmalign_s40",
+    "bridge": "~/01-AI-Office/Lab/dsv41x/v28_phase23_dse_loop/mlx_23a_warmalign/dse_loop_23a_mlx_best.safetensors",
+    "model_dir": "~/01-AI-Office/Models/dmlx-models/Qwen4-35B-A3B-Unbound-dmlx-Mixed",
+    "gate0": {
+      "t1_isolation_exact": true,
+      "t2_differs_from_t1": true
+    },
+    "gate1_2a": {
+      "rss_start_gb": 21.0,
+      "rss_end_gb": 21.07,
+      "swap_delta_mb": -160.0,
+      "ru_10_med_tps": 43.02,
+      "ru_10_cjk_leaks": 0,
+      "logic_5_med_tps": 86.2,
+      "suites": {
+        "QG5_Code20": {
+          "n": 20,
+          "ok": 12,
+          "pct": 60.0,
+          "ci": [
+            38.7,
+            78.1
+          ],
+          "med_tps": 92.88,
+          "peak_tps": 109.08,
+          "vs_alesha_b01": 2,
+          "vs_alesha_b10": 3,
+          "mcnemar_p": 1.0
+        },
+        "QG6_Code10": {
+          "n": 10,
+          "ok": 9,
+          "pct": 90.0,
+          "ci": [
+            59.6,
+            98.2
+          ],
+          "med_tps": 92.36,
+          "peak_tps": 100.18,
+          "vs_alesha_b01": 0,
+          "vs_alesha_b10": 1,
+          "mcnemar_p": 1.0
+        },
+        "QG4_Code40": {
+          "n": 40,
+          "ok": 30,
+          "pct": 75.0,
+          "ci": [
+            59.8,
+            85.8
+          ],
+          "med_tps": 87.06,
+          "peak_tps": 111.23,
+          "vs_alesha_b01": 0,
+          "vs_alesha_b10": 3,
+          "mcnemar_p": 0.25
+        },
+        "ALL_70": {
+          "n": 70,
+          "ok": 51,
+          "pct": 72.9,
+          "ci": [
+            61.5,
+            81.9
+          ],
+          "med_tps": 90.68,
+          "peak_tps": 111.23,
+          "vs_alesha_b01": 2,
+          "vs_alesha_b10": 7,
+          "mcnemar_p": 0.179688
+        }
+      },
+      "rows": [
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c01_interval_merge_subtract",
+          "ok": true,
+          "ctoks": 289,
+          "tps": 93.03
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c02_cron_next_minute",
+          "ok": true,
+          "ctoks": 330,
+          "tps": 103.12
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c03_tarjan_scc_condensation",
+          "ok": false,
+          "ctoks": 539,
+          "tps": 85.73
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c04_wildcard_match_dp",
+          "ok": true,
+          "ctoks": 263,
+          "tps": 80.77
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c05_lfu_cache_o1",
+          "ok": false,
+          "ctoks": 395,
+          "tps": 86.76
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c06_min_window_subseq",
+          "ok": false,
+          "ctoks": 129,
+          "tps": 91.45
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c07_median_two_sorted",
+          "ok": true,
+          "ctoks": 403,
+          "tps": 98.85
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c08_regex_dot_star",
+          "ok": false,
+          "ctoks": 254,
+          "tps": 91.57
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c09_word_ladder_all_shortest",
+          "ok": false,
+          "ctoks": 391,
+          "tps": 100.22
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c10_expression_parser_parens",
+          "ok": true,
+          "ctoks": 695,
+          "tps": 91.08
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c11_fenwick_range_add_point",
+          "ok": true,
+          "ctoks": 350,
+          "tps": 98.5
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c12_knapsack_reconstruct",
+          "ok": false,
+          "ctoks": 367,
+          "tps": 84.96
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c13_kmp_all_overlaps",
+          "ok": true,
+          "ctoks": 242,
+          "tps": 107.93
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c14_dsu_rollback",
+          "ok": true,
+          "ctoks": 328,
+          "tps": 109.08
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c15_max_flow_dinic",
+          "ok": true,
+          "ctoks": 401,
+          "tps": 102.47
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c16_alien_dictionary",
+          "ok": false,
+          "ctoks": 394,
+          "tps": 92.72
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c17_sliding_window_median",
+          "ok": false,
+          "ctoks": 726,
+          "tps": 85.07
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c18_csv_rfc4180_parser",
+          "ok": true,
+          "ctoks": 369,
+          "tps": 98.35
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c19_bellman_ford_neg_cycle",
+          "ok": true,
+          "ctoks": 386,
+          "tps": 95.67
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c20_json_patch_rfc6902",
+          "ok": true,
+          "ctoks": 735,
+          "tps": 90.16
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c01_dijkstra_k_stops",
+          "ok": true,
+          "ctoks": 175,
+          "tps": 85.17
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c02_trie_wildcard_search",
+          "ok": false,
+          "ctoks": 606,
+          "tps": 75.44
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c03_k_way_merge_dedup",
+          "ok": true,
+          "ctoks": 113,
+          "tps": 82.75
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c04_expr_calc_parens",
+          "ok": true,
+          "ctoks": 588,
+          "tps": 97.14
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c05_token_bucket_limiter",
+          "ok": true,
+          "ctoks": 290,
+          "tps": 92.72
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c06_bugfix_ring_buffer",
+          "ok": true,
+          "ctoks": 648,
+          "tps": 82.8
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c07_toposort_lex_smallest",
+          "ok": true,
+          "ctoks": 219,
+          "tps": 100.18
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c08_sparse_table_rmq",
+          "ok": true,
+          "ctoks": 253,
+          "tps": 92.0
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c09_csv_rfc4180_parser",
+          "ok": true,
+          "ctoks": 354,
+          "tps": 99.95
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c10_consistent_hash_ring",
+          "ok": true,
+          "ctoks": 500,
+          "tps": 96.89
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_01_trie_prefix",
+          "ok": false,
+          "ctoks": 384,
+          "tps": 100.32
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_02_dsu_rollback",
+          "ok": true,
+          "ctoks": 270,
+          "tps": 111.23
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_03_cron_next",
+          "ok": true,
+          "ctoks": 392,
+          "tps": 90.28
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_04_rle_codec",
+          "ok": true,
+          "ctoks": 314,
+          "tps": 87.55
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_05_lfu_cache",
+          "ok": false,
+          "ctoks": 447,
+          "tps": 92.72
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_06_semver_sort",
+          "ok": true,
+          "ctoks": 263,
+          "tps": 68.75
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_07_matrix_spiral",
+          "ok": true,
+          "ctoks": 219,
+          "tps": 104.26
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_08_levenshtein",
+          "ok": false,
+          "ctoks": 232,
+          "tps": 85.5
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_09_median_stream",
+          "ok": true,
+          "ctoks": 324,
+          "tps": 91.25
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_10_circuit_breaker",
+          "ok": true,
+          "ctoks": 310,
+          "tps": 96.96
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_11_bpe_merge_step",
+          "ok": true,
+          "ctoks": 568,
+          "tps": 68.06
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_12_consistent_hash",
+          "ok": true,
+          "ctoks": 297,
+          "tps": 101.27
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_13_flatten_dict",
+          "ok": true,
+          "ctoks": 293,
+          "tps": 83.56
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_14_rate_limiter_sliding",
+          "ok": true,
+          "ctoks": 177,
+          "tps": 71.7
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_15_min_meeting_rooms",
+          "ok": true,
+          "ctoks": 115,
+          "tps": 90.19
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_16_bit_packer_4bit",
+          "ok": false,
+          "ctoks": 368,
+          "tps": 82.72
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_17_topological_kahn_lex",
+          "ok": true,
+          "ctoks": 245,
+          "tps": 96.86
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_18_csv_smart_parser",
+          "ok": true,
+          "ctoks": 284,
+          "tps": 83.8
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_19_weighted_round_robin",
+          "ok": true,
+          "ctoks": 334,
+          "tps": 66.68
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_20_longest_increasing_subseq",
+          "ok": true,
+          "ctoks": 191,
+          "tps": 98.11
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_21_kv_snapshot_diff",
+          "ok": true,
+          "ctoks": 112,
+          "tps": 91.67
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_22_ring_buffer",
+          "ok": true,
+          "ctoks": 357,
+          "tps": 98.22
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_23_roman_convert",
+          "ok": false,
+          "ctoks": 650,
+          "tps": 82.68
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_24_hmac_verify",
+          "ok": true,
+          "ctoks": 126,
+          "tps": 75.94
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_25_suffix_match_drafter",
+          "ok": true,
+          "ctoks": 136,
+          "tps": 79.28
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_26_quant_affine_sim",
+          "ok": true,
+          "ctoks": 192,
+          "tps": 81.64
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_27_softmax_stable",
+          "ok": true,
+          "ctoks": 101,
+          "tps": 68.71
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_28_k_way_merge",
+          "ok": false,
+          "ctoks": 374,
+          "tps": 61.52
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_29_lru_stack_distance",
+          "ok": false,
+          "ctoks": 315,
+          "tps": 74.06
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_30_valid_brackets_ext",
+          "ok": false,
+          "ctoks": 300,
+          "tps": 91.92
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_31_wilson_ci",
+          "ok": true,
+          "ctoks": 180,
+          "tps": 87.94
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_32_astar_grid",
+          "ok": true,
+          "ctoks": 291,
+          "tps": 107.97
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_33_json_canonical",
+          "ok": true,
+          "ctoks": 133,
+          "tps": 83.03
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_34_chunk_text_chars",
+          "ok": false,
+          "ctoks": 118,
+          "tps": 89.13
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_35_bloom_filter",
+          "ok": true,
+          "ctoks": 240,
+          "tps": 86.58
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_36_weighted_reservoir",
+          "ok": true,
+          "ctoks": 194,
+          "tps": 74.43
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_37_retry_backoff",
+          "ok": false,
+          "ctoks": 90,
+          "tps": 83.19
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_38_markdown_table_parse",
+          "ok": true,
+          "ctoks": 218,
+          "tps": 93.05
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_39_segment_tree_sum",
+          "ok": true,
+          "ctoks": 236,
+          "tps": 93.38
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_40_spec_accept_verify",
+          "ok": true,
+          "ctoks": 250,
+          "tps": 60.06
+        }
+      ]
+    }
+  },
+  "dse_loop_23b_rlvr_v2": {
+    "tag": "dse_loop_23b_rlvr_v2",
+    "bridge": "~/01-AI-Office/Lab/dsv41x/v28_phase23_dse_loop/mlx_23b_rlvr/dse_loop_23b_rlvr_final.safetensors",
+    "model_dir": "~/01-AI-Office/Models/dmlx-models/Qwen4-35B-A3B-Unbound-dmlx-Mixed",
+    "gate0": {
+      "t1_isolation_exact": true,
+      "t2_differs_from_t1": true
+    },
+    "gate1_2a": {
+      "rss_start_gb": 21.0,
+      "rss_end_gb": 21.12,
+      "swap_delta_mb": -152.0,
+      "ru_10_med_tps": 39.14,
+      "ru_10_cjk_leaks": 0,
+      "logic_5_med_tps": 73.88,
+      "suites": {
+        "QG5_Code20": {
+          "n": 20,
+          "ok": 13,
+          "pct": 65.0,
+          "ci": [
+            43.3,
+            81.9
+          ],
+          "med_tps": 93.64,
+          "peak_tps": 104.72,
+          "vs_alesha_b01": 1,
+          "vs_alesha_b10": 1,
+          "mcnemar_p": 1.0
+        },
+        "QG6_Code10": {
+          "n": 10,
+          "ok": 9,
+          "pct": 90.0,
+          "ci": [
+            59.6,
+            98.2
+          ],
+          "med_tps": 92.55,
+          "peak_tps": 102.91,
+          "vs_alesha_b01": 0,
+          "vs_alesha_b10": 1,
+          "mcnemar_p": 1.0
+        },
+        "QG4_Code40": {
+          "n": 40,
+          "ok": 31,
+          "pct": 77.5,
+          "ci": [
+            62.5,
+            87.7
+          ],
+          "med_tps": 82.28,
+          "peak_tps": 112.12,
+          "vs_alesha_b01": 0,
+          "vs_alesha_b10": 2,
+          "mcnemar_p": 0.5
+        },
+        "ALL_70": {
+          "n": 70,
+          "ok": 53,
+          "pct": 75.7,
+          "ci": [
+            64.5,
+            84.2
+          ],
+          "med_tps": 84.61,
+          "peak_tps": 112.12,
+          "vs_alesha_b01": 1,
+          "vs_alesha_b10": 4,
+          "mcnemar_p": 0.375
+        }
+      },
+      "rows": [
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c01_interval_merge_subtract",
+          "ok": true,
+          "ctoks": 289,
+          "tps": 95.84
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c02_cron_next_minute",
+          "ok": true,
+          "ctoks": 330,
+          "tps": 100.99
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c03_tarjan_scc_condensation",
+          "ok": false,
+          "ctoks": 704,
+          "tps": 97.48
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c04_wildcard_match_dp",
+          "ok": true,
+          "ctoks": 376,
+          "tps": 82.43
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c05_lfu_cache_o1",
+          "ok": true,
+          "ctoks": 499,
+          "tps": 87.31
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c06_min_window_subseq",
+          "ok": false,
+          "ctoks": 129,
+          "tps": 83.52
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c07_median_two_sorted",
+          "ok": true,
+          "ctoks": 434,
+          "tps": 100.29
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c08_regex_dot_star",
+          "ok": true,
+          "ctoks": 257,
+          "tps": 79.31
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c09_word_ladder_all_shortest",
+          "ok": false,
+          "ctoks": 406,
+          "tps": 91.84
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c10_expression_parser_parens",
+          "ok": true,
+          "ctoks": 449,
+          "tps": 96.12
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c11_fenwick_range_add_point",
+          "ok": false,
+          "ctoks": 342,
+          "tps": 82.66
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c12_knapsack_reconstruct",
+          "ok": false,
+          "ctoks": 310,
+          "tps": 80.04
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c13_kmp_all_overlaps",
+          "ok": true,
+          "ctoks": 228,
+          "tps": 101.61
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c14_dsu_rollback",
+          "ok": true,
+          "ctoks": 300,
+          "tps": 104.72
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c15_max_flow_dinic",
+          "ok": true,
+          "ctoks": 401,
+          "tps": 103.92
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c16_alien_dictionary",
+          "ok": false,
+          "ctoks": 363,
+          "tps": 97.01
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c17_sliding_window_median",
+          "ok": false,
+          "ctoks": 808,
+          "tps": 84.76
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c18_csv_rfc4180_parser",
+          "ok": true,
+          "ctoks": 369,
+          "tps": 95.44
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c19_bellman_ford_neg_cycle",
+          "ok": true,
+          "ctoks": 375,
+          "tps": 88.87
+        },
+        {
+          "suite": "QG5_Code20",
+          "id": "qg5_c20_json_patch_rfc6902",
+          "ok": true,
+          "ctoks": 912,
+          "tps": 86.18
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c01_dijkstra_k_stops",
+          "ok": true,
+          "ctoks": 175,
+          "tps": 84.35
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c02_trie_wildcard_search",
+          "ok": false,
+          "ctoks": 638,
+          "tps": 71.78
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c03_k_way_merge_dedup",
+          "ok": true,
+          "ctoks": 155,
+          "tps": 91.91
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c04_expr_calc_parens",
+          "ok": true,
+          "ctoks": 527,
+          "tps": 93.18
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c05_token_bucket_limiter",
+          "ok": true,
+          "ctoks": 290,
+          "tps": 87.83
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c06_bugfix_ring_buffer",
+          "ok": true,
+          "ctoks": 668,
+          "tps": 81.04
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c07_toposort_lex_smallest",
+          "ok": true,
+          "ctoks": 219,
+          "tps": 97.66
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c08_sparse_table_rmq",
+          "ok": true,
+          "ctoks": 397,
+          "tps": 95.79
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c09_csv_rfc4180_parser",
+          "ok": true,
+          "ctoks": 354,
+          "tps": 102.91
+        },
+        {
+          "suite": "QG6_Code10",
+          "id": "qg6_c10_consistent_hash_ring",
+          "ok": true,
+          "ctoks": 497,
+          "tps": 97.63
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_01_trie_prefix",
+          "ok": false,
+          "ctoks": 368,
+          "tps": 92.3
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_02_dsu_rollback",
+          "ok": true,
+          "ctoks": 240,
+          "tps": 112.12
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_03_cron_next",
+          "ok": true,
+          "ctoks": 388,
+          "tps": 86.49
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_04_rle_codec",
+          "ok": true,
+          "ctoks": 314,
+          "tps": 85.45
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_05_lfu_cache",
+          "ok": false,
+          "ctoks": 440,
+          "tps": 84.39
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_06_semver_sort",
+          "ok": true,
+          "ctoks": 263,
+          "tps": 64.79
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_07_matrix_spiral",
+          "ok": true,
+          "ctoks": 226,
+          "tps": 99.14
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_08_levenshtein",
+          "ok": false,
+          "ctoks": 213,
+          "tps": 76.92
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_09_median_stream",
+          "ok": true,
+          "ctoks": 322,
+          "tps": 84.45
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_10_circuit_breaker",
+          "ok": true,
+          "ctoks": 314,
+          "tps": 98.46
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_11_bpe_merge_step",
+          "ok": true,
+          "ctoks": 311,
+          "tps": 83.79
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_12_consistent_hash",
+          "ok": true,
+          "ctoks": 332,
+          "tps": 92.7
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_13_flatten_dict",
+          "ok": true,
+          "ctoks": 300,
+          "tps": 74.88
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_14_rate_limiter_sliding",
+          "ok": true,
+          "ctoks": 152,
+          "tps": 83.55
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_15_min_meeting_rooms",
+          "ok": true,
+          "ctoks": 145,
+          "tps": 72.35
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_16_bit_packer_4bit",
+          "ok": false,
+          "ctoks": 390,
+          "tps": 75.49
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_17_topological_kahn_lex",
+          "ok": true,
+          "ctoks": 243,
+          "tps": 88.4
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_18_csv_smart_parser",
+          "ok": true,
+          "ctoks": 264,
+          "tps": 78.9
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_19_weighted_round_robin",
+          "ok": true,
+          "ctoks": 521,
+          "tps": 67.18
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_20_longest_increasing_subseq",
+          "ok": true,
+          "ctoks": 191,
+          "tps": 87.52
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_21_kv_snapshot_diff",
+          "ok": true,
+          "ctoks": 112,
+          "tps": 79.09
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_22_ring_buffer",
+          "ok": true,
+          "ctoks": 296,
+          "tps": 82.86
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_23_roman_convert",
+          "ok": true,
+          "ctoks": 622,
+          "tps": 80.16
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_24_hmac_verify",
+          "ok": true,
+          "ctoks": 108,
+          "tps": 66.82
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_25_suffix_match_drafter",
+          "ok": true,
+          "ctoks": 149,
+          "tps": 74.39
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_26_quant_affine_sim",
+          "ok": true,
+          "ctoks": 473,
+          "tps": 69.02
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_27_softmax_stable",
+          "ok": true,
+          "ctoks": 101,
+          "tps": 60.15
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_28_k_way_merge",
+          "ok": false,
+          "ctoks": 400,
+          "tps": 53.58
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_29_lru_stack_distance",
+          "ok": false,
+          "ctoks": 185,
+          "tps": 58.38
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_30_valid_brackets_ext",
+          "ok": false,
+          "ctoks": 227,
+          "tps": 81.77
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_31_wilson_ci",
+          "ok": true,
+          "ctoks": 186,
+          "tps": 82.79
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_32_astar_grid",
+          "ok": true,
+          "ctoks": 291,
+          "tps": 96.96
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_33_json_canonical",
+          "ok": true,
+          "ctoks": 133,
+          "tps": 72.71
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_34_chunk_text_chars",
+          "ok": false,
+          "ctoks": 118,
+          "tps": 85.4
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_35_bloom_filter",
+          "ok": true,
+          "ctoks": 242,
+          "tps": 84.16
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_36_weighted_reservoir",
+          "ok": true,
+          "ctoks": 194,
+          "tps": 69.66
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_37_retry_backoff",
+          "ok": false,
+          "ctoks": 90,
+          "tps": 76.78
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_38_markdown_table_parse",
+          "ok": true,
+          "ctoks": 210,
+          "tps": 86.63
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_39_segment_tree_sum",
+          "ok": true,
+          "ctoks": 236,
+          "tps": 91.16
+        },
+        {
+          "suite": "QG4_Code40",
+          "id": "q4_py_40_spec_accept_verify",
+          "ok": true,
+          "ctoks": 303,
+          "tps": 54.54
+        }
+      ]
+    }
+  }
+}

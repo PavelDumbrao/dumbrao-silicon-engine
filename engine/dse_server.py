@@ -81,7 +81,7 @@ QWEN4_LOOP_BRIDGE_FILE = os.environ.get(
     "DSE_LOOP_BRIDGE_FILE",
     str(MODELS_DIR / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
 )
-DSE_VERSION = "dumbrao-silicon-engine-v4.1"
+DSE_VERSION = "dumbrao-silicon-engine-v5.0"
 DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
@@ -327,6 +327,7 @@ PROFILES: dict[str, dict[str, Any]] = {
             "fast", "dmlx-mixed", "dmlx", "dmlx-fast", "dmlx-turbo",
             "dumbrao-fast", "dumbrao-dmlx", "dumbrao-dmlx-mixed", "dumbrao-pavel", "pavel", "dumbrao-turbo",
             "dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop",
+            "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128",
             "qwen4-35b-uncensored", "qwen4-dmlx", "qwen4-35b-a3b-unbound-dmlx-mixed",
             "claude-haiku-4-5", "claude-3-5-haiku-latest", "haiku",
         ],
@@ -1149,6 +1150,8 @@ def anthropic_to_openai(payload: dict[str, Any]) -> dict[str, Any]:
         oai["stop"] = payload["stop_sequences"]
     if "loop_passes" in payload:
         oai["loop_passes"] = payload["loop_passes"]
+    if "loop_bypass_toks" in payload:
+        oai["loop_bypass_toks"] = payload["loop_bypass_toks"]
 
     if isinstance(payload.get("tools"), list) and payload["tools"]:
         oai["tools"] = [
@@ -1402,15 +1405,24 @@ def _execute_oai_request_inner(
     req_model_low = req_model.strip().lower()
     if profile == "fast":
         hdr_lp = _hdr(req_headers, "X-DSE-Loop-Passes").strip()
+        hdr_bp = _hdr(req_headers, "X-DSE-Loop-Bypass-Toks").strip()
         if "loop_passes" not in fwd:
             if hdr_lp.isdigit():
                 fwd["loop_passes"] = int(hdr_lp)
-            elif req_model_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop"):
+            elif req_model_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop", "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
                 fwd["loop_passes"] = 2
+        if "loop_bypass_toks" not in fwd:
+            if hdr_bp.isdigit():
+                fwd["loop_bypass_toks"] = int(hdr_bp)
+            elif req_model_low in ("dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
+                fwd["loop_bypass_toks"] = 128
         if "loop_passes" in fwd:
             dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
+        if "loop_bypass_toks" in fwd:
+            dse2_extra["X-DSE-Loop-Bypass-Toks"] = str(fwd["loop_bypass_toks"])
     else:
         fwd.pop("loop_passes", None)
+        fwd.pop("loop_bypass_toks", None)
     fwd["model"] = cfg["backend_model"]
 
     # Auto reasoning_effort + max_tokens>=3072 guard for DeepSeek-V4.1 (LAB_13: 2048 truncated complex Python)
@@ -1725,6 +1737,7 @@ class DSEHandler(BaseHTTPRequestHandler):
                 {"id": "dumbrao-auto", "object": "model", "created": now, "owned_by": DSE_VERSION},
                 {"id": "dumbrao-pavel", "object": "model", "created": now, "owned_by": f"{DSE_VERSION}/office-pack"},
                 {"id": "dumbrao-loop", "object": "model", "created": now, "owned_by": f"{DSE_VERSION}/dmlx-loop-t2-56L"},
+                {"id": "dumbrao-loop-fast", "object": "model", "created": now, "owned_by": f"{DSE_VERSION}/dmlx-loop-t2-bypass128"},
                 {"id": "advisor-opus", "object": "model", "created": now, "owned_by": "aie-model-hub/claude-opus-smart"},
                 {"id": "advisor-neon", "object": "model", "created": now, "owned_by": "aie-model-hub/gemini-4-neon"},
                 {"id": "advisor-helium", "object": "model", "created": now, "owned_by": "aie-model-hub/gemini-4-helium"},
@@ -2090,15 +2103,25 @@ class DSEHandler(BaseHTTPRequestHandler):
                 dse2_extra = _apply_dse2_personalization(req_m_stream, fwd, dict(self.headers))
                 if profile == "fast":
                     hdr_lp = _hdr(dict(self.headers), "X-DSE-Loop-Passes").strip()
+                    hdr_bp = _hdr(dict(self.headers), "X-DSE-Loop-Bypass-Toks").strip()
+                    req_ms_low = req_m_stream.strip().lower()
                     if "loop_passes" not in fwd:
                         if hdr_lp.isdigit():
                             fwd["loop_passes"] = int(hdr_lp)
-                        elif req_m_stream.strip().lower() in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop"):
+                        elif req_ms_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop", "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
                             fwd["loop_passes"] = 2
+                    if "loop_bypass_toks" not in fwd:
+                        if hdr_bp.isdigit():
+                            fwd["loop_bypass_toks"] = int(hdr_bp)
+                        elif req_ms_low in ("dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
+                            fwd["loop_bypass_toks"] = 128
                     if "loop_passes" in fwd:
                         dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
+                    if "loop_bypass_toks" in fwd:
+                        dse2_extra["X-DSE-Loop-Bypass-Toks"] = str(fwd["loop_bypass_toks"])
                 else:
                     fwd.pop("loop_passes", None)
+                    fwd.pop("loop_bypass_toks", None)
                 fwd["model"] = cfg["backend_model"]
                 if cfg.get("sushi_qwen_req_bug") and fwd.get("tools") and (fwd.get("tool_choice") == "required" or isinstance(fwd.get("tool_choice"), dict)):
                     fwd["tool_choice"] = "auto"

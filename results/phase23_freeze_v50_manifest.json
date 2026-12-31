@@ -1,0 +1,88 @@
+{
+  "version": "DSE v5.0.0-freeze",
+  "created_msk": "31.12.2026 13:08:27 МСК",
+  "platform": {
+    "macos": "27.3.1",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "oss_git_head": "231c4f7c1b6e258a31b40204d1c696d1a488cb07"
+  },
+  "artifacts_sha256": {
+    "dmlx_binary": {
+      "bytes": 7804424,
+      "sha256": "8eb32a3ed81787b00a969b60a0220270d835289cfadb5c83fd64e4aa64e69576",
+      "file": "dmlx"
+    },
+    "phase18_config": {
+      "bytes": 4374,
+      "sha256": "5ab7dc5df0e7a6a82261b4c2a2cd6aa56bc262051a15b37a5a94ed07676f9a7f",
+      "file": "config.json"
+    },
+    "phase18_index": {
+      "bytes": 249612,
+      "sha256": "047fa62851456817aad115962d0cc2906cd57c28744ca09904645395cddbb973",
+      "file": "model.safetensors.index.json"
+    },
+    "phase18_tokenizer": {
+      "bytes": 13305274,
+      "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e",
+      "file": "tokenizer.json"
+    },
+    "dflash2_config": {
+      "bytes": 2071,
+      "sha256": "a4c2da2f9d899b8c67761200f10ec2bd51e571e10bd1734207c6fa411cdc1288",
+      "file": "config.json"
+    },
+    "dflash2_weights": {
+      "bytes": 790326344,
+      "sha256": "f8e18b5aa8b8d27a32e4229bbecb0b48ea25e9424178eaecd5a21ab9c249bf3d",
+      "file": "model.safetensors"
+    },
+    "alesha_v3_bridge": {
+      "bytes": 51253688,
+      "sha256": "81018c42c6306985eb6dbe535affc3f3954b86e3c8c95ea44101acef05478130",
+      "file": "ckpt_best_alesha_v3.safetensors"
+    },
+    "dse_server": {
+      "bytes": 119196,
+      "sha256": "27cf63b53e5d344609a1755347794dfc1c2b1fb16c0de26573444e3aba647223",
+      "file": "dse_server.py"
+    },
+    "sprout_agent": {
+      "bytes": 34818,
+      "sha256": "6c669eb8d204d4c9e0105ebed8749ef54cddfed76e81542d9ff47172672bc751",
+      "file": "sprout_agent.py"
+    },
+    "qg7_runner_ref": {
+      "bytes": 6193,
+      "sha256": "6cccb813c43ca9d10b7845b169c16299f0d9c7534aa11b85b818a9af76822da4",
+      "file": "run_qg7_blind.py"
+    },
+    "qg7_blind_tasks_sealed": {
+      "bytes": 19267,
+      "sha256": "2812c504b8aa9ed757d377894ca3941aa04b15223fcfe669da1693d04a7edce5",
+      "file": "qg7_blind_tasks.py"
+    },
+    "prereg_qg7": {
+      "bytes": 3747,
+      "sha256": "0848281f8a2b5625697a11d76846c10bafec6261b6e2620498e5b1b7a3252af8",
+      "file": "PREREG_QG7.md"
+    }
+  },
+  "g3_blind_contamination_audit": {
+    "qg7_total_tasks": 50,
+    "axis_counts": {
+      "code": 10,
+      "logic": 10,
+      "ru": 10,
+      "mcp": 10,
+      "sec": 10
+    },
+    "ref_corpus_size": 810,
+    "id_overlap": 0,
+    "exact_prompt_overlap": 0,
+    "max_8gram_jaccard": 0.2407,
+    "tasks_with_8gram_jaccard_ge_030": 0,
+    "status": "CLEAN"
+  }
+}
