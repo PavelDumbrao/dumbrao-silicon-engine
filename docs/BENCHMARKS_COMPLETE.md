@@ -1,7 +1,7 @@
-# Complete Verified Benchmarks — Dumbrao Silicon Engine (`DSE v3.1`)
+# Complete Verified Benchmarks — Dumbrao Silicon Engine (`DSE v4.0`)
 
 **Hardware:** MacBook Pro 14" Apple M2 Max (`Mac14,5`, `applegpu_g14s`, 12 CPU / 30 GPU cores, `400 GB/s`, Metal 3, NO M5 NAX, `64 GiB` Unified Memory, `51.84 GiB` Metal working set, `1 TB` Apple NVMe `6.08–7.21 GiB/s`).  
-**Date:** December 30, 2026.  
+**Date:** December 31, 2026.  
 **Reproducibility & Provenance Legend:**
 - `[RAW JSON]` — Directly backed by a raw JSON log committed under [`results/`](../results/).
 - `[UPSTREAM]` — Published on official/independent model cards or leaderboards (Artificial Analysis v5.1.1, Hugging Face `nokeepai`, `peter21581`, `arXiv:2608.30320`).
@@ -93,3 +93,29 @@ Evaluated on **6 hard algorithmic Python tasks** (interval union+subtraction, re
 | **`502,477` tokens** (`512K` cap) `[RAW JSON]` | `dmlx-Mixed v4` + `DFlash2-Pavel-v2` (`Hadamard Q8 KV`, `QSA K=2048`) | **`26.41 GiB`** (`+5.46 GiB` over `20.95 GiB` idle — **`~37.6 GiB` FREE!**) | **`360.3 tok/s`** (`1,394.5s` cold) | **`41.02 tok/s`** (`0` Draft-KV Tax!) | **`7/8 (87.5%)`** across 10/22/35/48/62/75/88/96% ([`phase17_512k`](../results/phase17_512k_needle.json)) | **`0.0 MB`** |
 
 > **Engineering Note on Warm `512K` Multi-Turn Prefix Caching:** At `502,477` tokens, the Hadamard-Q8 KV footprint (`~5.46 GiB`) + GDN recurrent snapshot (`334 MiB`) exceeds `--prefix-cache-mb 4096`, causing Request 2 to miss L2 cache and re-prefill cleanly inside the existing `26.48 GiB` PagedKvStore (`0.0 MB` swap). Set `--prefix-cache-mb 8192` when warm multi-turn caching above `350K` is desired. Increasing `--max-kv-size` from `229376` to **`524288`** incurs **`0.00 GiB` idle RAM overhead** (`20.95 GiB` idle, `3.54s` boot).
+
+---
+
+## 5. Phase 20–21 Certification — Native Zig/Metal `dmlx-loop` (`T=2`, 56L) & `SPROUT v3` (`DSE v4.0`, `[RAW JSON]`)
+
+Directly backed by [`phase21_dmlx_loop_parity_and_qg5_code20.json`](../results/phase21_dmlx_loop_parity_and_qg5_code20.json), [`phase21_dse_v4_full_qg5_qg6_cert.json`](../results/phase21_dse_v4_full_qg5_qg6_cert.json), [`phase21_sprout_v3_3branch_cert.json`](../results/phase21_sprout_v3_3branch_cert.json), and [`phase20c_loopcd_kill.json`](../results/phase20c_loopcd_kill.json).
+
+### 5.1 Single-Pass `pass@1` Roofline & Quality (`QG5 100` + Blind `QG6 50`)
+
+| Mode (`Qwen4-35B-A3B-Unbound` Phase 18 + Oracle-A Q8) | Layers | `QG5 (100)` (`CI95`) | Blind `QG6 (50)` (`CI95`) | `med tok/s` (Code `t/s`) | `QG5 tok/solved` | RSS (GB) | Swap Delta |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Native `T=1` (no `DFlash2`, Gate C) | 40 | — | — | `57.19` (`60.0` peak) | — | `20.67` | `0.0 MB` |
+| **`dumbrao-fast` (`T=1 + DFlash2-v2`)** | **40** | **`91/100`** (`[83.8, 95.2]`) | **`46/50`** (`[81.2, 96.8]`) | **`98.16–103.92`** (`133.8–135.6`) | `393.2` | `21.56` | `-24.0 MB` |
+| **`dumbrao-loop` (`T=2` Native `dmlx-loop`)** | **56** | **`92/100`** (`[85.0, 95.9]`) | `45/50` (`[78.6, 95.7]`) | **`43.47`** (`49.65` peak; **`101.4%`** of `40/56` roofline) | **`366.1` (`-6.9%`)** | `21.58` | `-56.0 MB` |
+
+### 5.2 Live `SPROUT v3` Test-Gated Recurrence Escalation (`/dse/sprout/solve`, Strictly Separated from `pass@1`)
+
+| Schedule (`temp=0.0`, `enable_thinking=False`, `0 ms` reload) | `QG5_Code20` (`n=20`) | Blind `QG6_Code10` (`n=10`) | Combined Hard Code (`n=30`) | `med wall_s` |
+|---|---:|---:|---:|---:|
+| Single-Pass `T=1 + DFlash2` (`pass@1`) | `14/20 (70.0%)` | `9/10 (90.0%)` | `23/30 (76.7%)` | `2.69–3.12 s` |
+| `SPROUT v3` 2-Branch (`T=1 → Diagnosed T=2`) | `15/20 (75.0%)` | **`10/10 (100.0%, CI [72.2, 100.0])`** | `25/30 (83.3%)` | `2.96–3.38 s` |
+| **`SPROUT v3` 3-Branch (`T=1 → Clean T=2 → Diagnosed T=2`)** | **`18/20 (90.0%, CI [69.9, 97.2], +20.0 pp)`** | `9/10 (90.0%)` | **`27/30 (90.0%, +13.3 pp)`** | **`3.00–3.42 s`** |
+
+### 5.3 36.43-Minute Continuous Thermal Stability Proof (M2 Max 64 GB)
+- Cold start (`t=0.17m`): `T=1 149.77 t/s`, `T=2 44.85 t/s`, `RSS 21.13 GB`, `0` thermal warnings.
+- End of 330+ consecutive tasks (`t=36.43m`): **`T=1 146.59 t/s (-2.1%)`**, **`T=2 43.79 t/s (-2.4%)`**, **`RSS 21.59 GB`**, **`swap_delta_total = -104.0 MB`**, `0` thermal/performance warnings (`pmset -g therm`).

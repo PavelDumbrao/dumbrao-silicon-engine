@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DSE v3.1 — SPROUT Paired Context + Workspace/Git Checkpointing & H8 Verifier-Repair Engine.
+DSE v4.0 — SPROUT v3 Paired Context + Workspace/Git Checkpointing & H8 Verifier-Repair Engine.
 
 Implements SPROUT-inspired test-time scaling for local Apple Silicon coding models:
   1. Snapshots BOTH the clean conversation prefix (preserving 100% KV-cache prefix hit in dmlx)
@@ -17,6 +17,8 @@ Implements SPROUT-inspired test-time scaling for local Apple Silicon coding mode
 """
 from __future__ import annotations
 
+import ast
+import concurrent.futures
 import copy
 import json
 import os
@@ -30,8 +32,68 @@ from pathlib import Path
 from typing import Any, Callable
 
 HOME = Path.home()
-ENGINE_DIR = HOME / "01-AI-Office" / "Engine"
+DSE_HOME = Path(os.environ.get("DSE_HOME", str(HOME / "01-AI-Office")))
+ENGINE_DIR = Path(os.environ.get("DSE_STATE_DIR", str(DSE_HOME / "Engine")))
 SPROUT_LOG_FILE = ENGINE_DIR / "sprout_trajectories.jsonl"
+SPROUT_FLYWHEEL_FILE = ENGINE_DIR / "sprout_flywheel.jsonl"
+
+_SECRET_REDACT_RE = re.compile(
+    r"(?i)(sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|"
+    r"(?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*['\"]?[^\s'\",;]{8,})"
+)
+
+
+def _redact_secrets(text: str) -> str:
+    return _SECRET_REDACT_RE.sub("<REDACTED>", text)
+
+
+def _apply_hunk_fuzzy(txt: str, old_s: str, new_s: str) -> tuple[str, bool]:
+    """Exact match first; fallback to trailing-whitespace normalized line match for long files."""
+    if old_s in txt:
+        return txt.replace(old_s, new_s, 1), True
+    txt_lines = txt.splitlines(keepends=True)
+    old_lines = [ln.rstrip() for ln in old_s.splitlines()]
+    if not old_lines:
+        return txt, False
+    n = len(old_lines)
+    for i in range(0, len(txt_lines) - n + 1):
+        window = [ln.rstrip() for ln in txt_lines[i : i + n]]
+        if window == old_lines:
+            nl = "\n" if (not txt_lines[i].endswith("\r\n")) else "\r\n"
+            repl = new_s if new_s.endswith(("\n", "\r\n")) else (new_s + nl)
+            return "".join(txt_lines[:i]) + repl + "".join(txt_lines[i + n :]), True
+    return txt, False
+
+
+def _early_syntax_gate(workspace_dir: Path, written_files: list[str], early_check_cmd: str = "") -> tuple[bool, str]:
+    """Fast-fail syntax/type gate (<50ms for Python AST, optional tsc/ruff) BEFORE running slow test suites."""
+    root = workspace_dir.resolve()
+    for rel in written_files:
+        p = (root / rel).resolve()
+        if not p.is_file():
+            continue
+        if p.suffix == ".py":
+            try:
+                ast.parse(p.read_text(encoding="utf-8"), filename=rel)
+            except SyntaxError as e:
+                return False, f"EarlySyntaxError({rel}:{e.lineno}): {e.msg}"
+    if early_check_cmd.strip():
+        ok, msg = _run_workspace_cmd(workspace_dir, early_check_cmd, timeout=15.0)
+        if not ok:
+            return False, f"EarlyCheckFail: {msg}"
+    return True, "OK"
+
+
+def _parse_test_progress(output: str) -> tuple[int, int]:
+    """Extract (passed, failed) test counts from pytest/vitest/unittest output for partial progress ranking."""
+    passed, failed = 0, 0
+    m_p = re.search(r"(\d+)\s+passed", output, re.I)
+    m_f = re.search(r"(\d+)\s+failed", output, re.I)
+    if m_p:
+        passed = int(m_p.group(1))
+    if m_f:
+        failed = int(m_f.group(1))
+    return passed, failed
 
 
 def _extract_python_code(content: str) -> str:
@@ -105,17 +167,27 @@ def _restore_workspace(workspace_dir: Path, snap_dir: Path) -> None:
 
 def _apply_file_blocks(workspace_dir: Path, content: str) -> list[str]:
     """
-    Apply file writes formatted as:
-      ### FILE: path/to/file.py
-      ```python
-      ...
-      ```
+    Apply file edits formatted as EITHER:
+      1) Full-file block:
+         ### FILE: path/to/file.py
+         ```python
+         ...
+         ```
+      2) Surgical SEARCH/REPLACE patch block (scales cleanly to 500-2000+ line production files):
+         ### PATCH: path/to/file.ts
+         <<<<<<< SEARCH
+         exact old lines
+         =======
+         new lines
+         >>>>>>> REPLACE
     Restricted strictly inside workspace_dir (no path traversal).
     """
     written: list[str] = []
     root = workspace_dir.resolve()
-    pat = re.compile(r"###\s*FILE:\s*([^\n]+)\n```[a-zA-Z0-9_\-]*\n(.*?)```", re.S)
-    for m in pat.finditer(content):
+
+    # 1) Full-file writes
+    pat_file = re.compile(r"###\s*FILE:\s*([^\n]+)\n```[a-zA-Z0-9_\-]*\n(.*?)```", re.S)
+    for m in pat_file.finditer(content):
         rel = m.group(1).strip().strip("`").strip()
         body = m.group(2)
         target = (root / rel).resolve()
@@ -123,7 +195,32 @@ def _apply_file_blocks(workspace_dir: Path, content: str) -> list[str]:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body, encoding="utf-8")
-        written.append(rel)
+        if rel not in written:
+            written.append(rel)
+
+    # 2) Surgical SEARCH/REPLACE patches (one or multiple hunks per ### PATCH: header)
+    pat_patch_hdr = re.compile(r"###\s*PATCH:\s*([^\n]+)\n(.*?)(?=###\s*(?:PATCH|FILE):|\Z)", re.S)
+    pat_hunk = re.compile(r"<<<<<<<\s*SEARCH\s*\n(.*?)\n=======\s*\n(.*?)\n>>>>>>>\s*REPLACE", re.S)
+    for pm in pat_patch_hdr.finditer(content):
+        rel = pm.group(1).strip().strip("`").strip()
+        section = pm.group(2)
+        target = (root / rel).resolve()
+        if not str(target).startswith(str(root) + os.sep) and target != root:
+            continue
+        if not target.is_file():
+            continue
+        txt = target.read_text(encoding="utf-8")
+        changed = False
+        for hm in pat_hunk.finditer(section):
+            old_s, new_s = hm.group(1), hm.group(2)
+            txt, hit = _apply_hunk_fuzzy(txt, old_s, new_s)
+            if hit:
+                changed = True
+        if changed:
+            target.write_text(txt, encoding="utf-8")
+            if rel not in written:
+                written.append(rel)
+
     return written
 
 
@@ -178,9 +275,16 @@ def sprout_solve(
     tests = str(payload.get("tests") or "")
     ws_str = str(payload.get("workspace_dir") or "").strip()
     verify_cmd = str(payload.get("verify_cmd") or "").strip()
-    max_branches = max(1, min(6, int(payload.get("max_branches") or 3)))
+    early_check_cmd = str(payload.get("early_check_cmd") or "").strip()
+    max_branches = max(1, min(8, int(payload.get("max_branches") or 3)))
+    enable_synthesis = bool(payload.get("enable_cross_branch_synthesis", True))
+    parallel_explore = bool(payload.get("parallel_explore", False))
     chain = list(payload.get("escalate_chain") or ["fast"])
     think_on_retry = bool(payload.get("enable_thinking_on_retry", True))
+    enable_loop_on_retry = bool(payload.get("enable_loop_on_retry", True))
+    # Default clean T=2 first when >=3 branches so Branch 1 explores 56L from first principles without Branch-0 anchoring,
+    # while Branch 2 applies diagnosed SPROUT rollback feedback at T=2!
+    loop_clean_first = bool(payload.get("loop_clean_first", max_branches >= 3))
     log_traj = bool(payload.get("log_trajectory", True))
 
     workspace_dir = Path(ws_str).resolve() if ws_str else None
@@ -190,27 +294,182 @@ def sprout_solve(
 
     branch_logs: list[dict[str, Any]] = []
     compact_failures: list[str] = []
+    partial_candidates: list[dict[str, Any]] = []  # for Cross-Branch Synthesis!
     final_ok = False
     final_resp: dict[str, Any] = {}
     final_profile = chain[0]
     final_reason = "No attempts executed"
     rollbacks = 0
 
+    def _extract_content(resp_obj: dict[str, Any]) -> str:
+        msg0 = ((resp_obj.get("choices") or [{}])[0].get("message") or {})
+        c = (msg0.get("content") or "").strip()
+        if not c and msg0.get("reasoning_content"):
+            rc = str(msg0.get("reasoning_content") or "")
+            if "```" in rc or "### PATCH:" in rc or "### FILE:" in rc:
+                c = rc
+        return c
+
+    def _verify_candidate(content: str, st: int, resp_obj: dict[str, Any], target_ws: Path | None) -> tuple[bool, str, str, list[str], bool]:
+        files_written: list[str] = []
+        early_pruned = False
+        if st != 200:
+            return False, f"HTTP {st}: {str(resp_obj.get('error') or '')[:200]}", "", files_written, False
+        if target_ws and verify_cmd:
+            files_written = _apply_file_blocks(target_ws, content)
+            if not files_written:
+                if re.search(r"###\s*FILE:", content) and content.count("```") % 2 == 1:
+                    reason = (
+                        "Truncated ### FILE: block (exceeded max_tokens before closing ```). "
+                        "MUST use surgical ### PATCH: <path> with <<<<<<< SEARCH / ======= / >>>>>>> REPLACE instead of rewriting the full file!"
+                    )
+                else:
+                    reason = (
+                        "No ### PATCH: or ### FILE: blocks matched workspace files. "
+                        "Use exact ### PATCH: <relative_path> with <<<<<<< SEARCH / ======= / >>>>>>> REPLACE hunks."
+                    )
+                return False, reason, content[:600], files_written, True
+            syn_ok, syn_msg = _early_syntax_gate(target_ws, files_written, early_check_cmd)
+            if not syn_ok:
+                return False, syn_msg, content[:600], files_written, True
+            ok, reason = _run_workspace_cmd(target_ws, verify_cmd)
+            return ok, reason, content[:600], files_written, False
+        if tests:
+            py_code = _extract_python_code(content)
+            try:
+                ast.parse(py_code)
+                ok, reason, code_used = run_python_verifier(content, tests)
+                return ok, reason, code_used, files_written, False
+            except SyntaxError as se:
+                return False, f"EarlySyntaxError(line {se.lineno}): {se.msg}", py_code, files_written, True
+        return bool(content.strip()), ("OK" if content.strip() else "Empty output"), content, files_written, False
+
     try:
         for tier_idx, target_profile in enumerate(chain):
             tier_branches = max_branches if tier_idx == 0 else 1
-            for b_idx in range(tier_branches):
+            is_local_qwen = target_profile in ("fast", "fast-omlx")
+
+            # Build execution schedule: either serial branches or [Branch 0] -> [Parallel Wave 1..k-2] -> [Final Thinking/Synthesis]
+            schedule: list[list[int]] = []
+            if parallel_explore and tier_idx == 0 and target_profile == "fast" and tier_branches >= 3:
+                mid = list(range(1, tier_branches - 1)) if think_on_retry else list(range(1, tier_branches))
+                schedule.append([0])
+                if mid:
+                    schedule.append(mid)
+                if think_on_retry:
+                    schedule.append([tier_branches - 1])
+            else:
+                schedule = [[i] for i in range(tier_branches)]
+
+            for wave_indices in schedule:
+                if len(wave_indices) > 1:
+                    # PARALLEL SPECULATIVE-BATCHED EXPLORATION WAVE (leverages dmlx --spec-max-batch at 215+ agg tok/s!)
+                    wave_t0 = time.perf_counter()
+                    diag_lines = [
+                        "[SPROUT CHECKPOINT ROLLBACK]",
+                        "Предыдущие ветки откатились к чистому состоянию после провала автотестов. НЕ повторяй эти ошибки:",
+                    ]
+                    for fi, fdesc in enumerate(compact_failures[-3:], 1):
+                        diag_lines.append(f"- Ветка #{fi}: {fdesc}")
+                    diag_lines.append(
+                        "Построй свежее, корректное решение с нуля, учитывая все граничные случаи и строго соблюдая формат."
+                    )
+                    diag_text = "\n".join(diag_lines)
+
+                    wave_reqs: list[tuple[int, dict[str, Any]]] = []
+                    for wi, b_idx in enumerate(wave_indices):
+                        req_k = copy.deepcopy(base_req)
+                        msgs_k = copy.deepcopy(base_msgs)
+                        if compact_failures:
+                            msgs_k.append({"role": "user", "content": diag_text})
+                        req_k["messages"] = msgs_k
+                        req_k["temperature"] = min(0.75, 0.25 + 0.20 * wi)
+                        req_k["chat_template_kwargs"] = {"enable_thinking": False}
+                        wave_reqs.append((b_idx, req_k))
+
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=len(wave_reqs)) as ex:
+                        raw_outs = list(ex.map(lambda item: (item[0], item[1], executor(item[1], target_profile)), wave_reqs))
+
+                    wave_ms = round((time.perf_counter() - wave_t0) * 1000, 1)
+                    for b_idx, req_k, (st, resp_obj, extra_hdrs) in raw_outs:
+                        content = _extract_content(resp_obj)
+                        target_ws = workspace_dir
+                        if snap_dir is not None and workspace_dir is not None:
+                            _restore_workspace(workspace_dir, snap_dir)
+                            rollbacks += 1
+                        ok, reason, code_used, files_written, early_pruned = _verify_candidate(content, st, resp_obj, target_ws)
+                        passed_cnt, failed_cnt = _parse_test_progress(reason)
+                        branch_logs.append({
+                            "tier": tier_idx + 1,
+                            "profile": target_profile,
+                            "branch": b_idx + 1,
+                            "parallel_wave": True,
+                            "synthesis": False,
+                            "early_pruned": early_pruned,
+                            "passed_tests": passed_cnt,
+                            "failed_tests": failed_cnt,
+                            "thinking": False,
+                            "temperature": req_k.get("temperature"),
+                            "http_status": st,
+                            "ok": ok,
+                            "reason": reason,
+                            "files_written": files_written,
+                            "wall_ms": wave_ms,
+                            "cloud_model": extra_hdrs.get("X-DSE-Cloud-Model"),
+                        })
+                        final_resp = resp_obj
+                        final_profile = target_profile
+                        final_reason = reason
+                        if ok:
+                            final_ok = True
+                            break
+                        fp = _compact_code_fingerprint(code_used) if code_used else ""
+                        err_one_line = " | ".join(reason.splitlines()[-3:])[:260]
+                        compact_failures.append(f"ошибка `{err_one_line}`" + (f" (подход: {fp[:100]})" if fp else ""))
+                        if not early_pruned and code_used:
+                            partial_candidates.append({
+                                "passed": passed_cnt,
+                                "failed": failed_cnt,
+                                "err": err_one_line[:180],
+                                "snippet": content[:900],
+                            })
+                    if final_ok:
+                        break
+                    continue
+
+                b_idx = wave_indices[0]
                 b_t0 = time.perf_counter()
                 if snap_dir is not None and workspace_dir is not None and (tier_idx > 0 or b_idx > 0):
                     _restore_workspace(workspace_dir, snap_dir)
                     rollbacks += 1
 
-                # SPROUT paired context checkpoint: always start from CLEAN base_msgs (KV prefix preserved!)
+                # SPROUT v2 paired context checkpoint: always start from CLEAN base_msgs (100% L2 KV prefix hit!)
                 req_k = copy.deepcopy(base_req)
                 msgs_k = copy.deepcopy(base_msgs)
-                is_local_qwen = target_profile in ("fast", "fast-omlx")
-                if compact_failures:
-                    # Inject ONLY compact diagnosis card from rolled-back attempts (zero context bloat!)
+                is_synth_branch = (
+                    enable_synthesis
+                    and tier_idx == 0
+                    and b_idx == tier_branches - 1
+                    and len(partial_candidates) >= 2
+                )
+                is_loop_t2_branch = (
+                    enable_loop_on_retry
+                    and target_profile == "fast"
+                    and b_idx >= 1
+                )
+                if is_synth_branch:
+                    top2 = sorted(partial_candidates, key=lambda x: (-x["passed"], x["failed"]))[:2]
+                    synth_lines = [
+                        "[SPROUT v3 CROSS-BRANCH SYNTHESIS]",
+                        "Две предыдущие ветки прошли разные подмножества проверок, но остановились на разных ошибках. Объедини сильные части и закрой все оставшиеся падения:",
+                    ]
+                    for si, cand in enumerate(top2, 1):
+                        synth_lines.append(
+                            f"--- Кандидат #{si} (passed={cand['passed']}, failed={cand['failed']}, err=`{cand['err']}`) ---\n{cand['snippet']}"
+                        )
+                    synth_lines.append("Рассуждай максимально кратко и обязательно выдай итоговое чистое решение/патч, проходящее ВСЕ проверки.")
+                    msgs_k.append({"role": "user", "content": "\n".join(synth_lines)})
+                elif compact_failures and not (is_loop_t2_branch and b_idx == 1 and loop_clean_first):
                     diag_lines = [
                         "[SPROUT CHECKPOINT ROLLBACK]",
                         "Предыдущие ветки откатились к чистому состоянию после провала автотестов. НЕ повторяй эти ошибки:",
@@ -224,46 +483,54 @@ def sprout_solve(
 
                 req_k["messages"] = msgs_k
                 if is_local_qwen:
-                    # Adaptive SPROUT branch schedule: Branch 0 greedy fast -> Branch 1 slight temp -> Branch 2+ thinking!
                     if b_idx == 0:
                         req_k.setdefault("temperature", 0.0)
                         req_k["chat_template_kwargs"] = {"enable_thinking": False}
+                        if target_profile == "fast":
+                            req_k.setdefault("loop_passes", 1)
+                    elif is_loop_t2_branch and b_idx == 1 and (tier_branches == 2 or not think_on_retry or tier_branches >= 3):
+                        # SPROUT v3 Tier-1B: Native 56-layer T=2 Recurrence Escalation on SAME resident model (0 ms reload!)
+                        req_k["loop_passes"] = 2
+                        req_k["temperature"] = 0.0
+                        req_k["chat_template_kwargs"] = {"enable_thinking": False}
+                    elif is_loop_t2_branch and loop_clean_first and b_idx == 2 and (tier_branches == 3 or not think_on_retry):
+                        # SPROUT v3 Tier-1C: Greedy Diagnosed T=2 (56L) with compact rollback feedback (no noisy sampling!)
+                        req_k["loop_passes"] = 2
+                        req_k["temperature"] = 0.0
+                        req_k["chat_template_kwargs"] = {"enable_thinking": False}
                     elif b_idx < tier_branches - 1 or not think_on_retry:
-                        req_k["temperature"] = 0.25
+                        if is_loop_t2_branch:
+                            req_k["loop_passes"] = 2
+                        req_k["temperature"] = min(0.55, 0.20 + 0.10 * b_idx)
                         req_k["chat_template_kwargs"] = {"enable_thinking": False}
                     else:
+                        if is_loop_t2_branch:
+                            req_k["loop_passes"] = 2
                         req_k["temperature"] = 0.2
                         req_k["chat_template_kwargs"] = {"enable_thinking": True}
-                        req_k["max_tokens"] = max(int(req_k.get("max_tokens") or 1024), 2048)
+                        req_k["max_tokens"] = max(int(req_k.get("max_tokens") or 1024), 4096)
                 else:
                     req_k.pop("chat_template_kwargs", None)
+                    req_k.pop("loop_passes", None)
                     req_k.setdefault("temperature", 0.0)
                     req_k["max_tokens"] = max(int(req_k.get("max_tokens") or 1024), 3072)
 
                 st, resp_obj, extra_hdrs = executor(req_k, target_profile)
-                content = (((resp_obj.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
-                files_written: list[str] = []
+                content = _extract_content(resp_obj)
+                ok, reason, code_used, files_written, early_pruned = _verify_candidate(content, st, resp_obj, workspace_dir)
 
-                if st != 200:
-                    ok, reason = False, f"HTTP {st}: {str(resp_obj.get('error') or '')[:200]}"
-                    code_used = ""
-                elif workspace_dir and verify_cmd:
-                    files_written = _apply_file_blocks(workspace_dir, content)
-                    if not files_written:
-                        ok, reason = False, "No ### FILE: blocks found in model output"
-                    else:
-                        ok, reason = _run_workspace_cmd(workspace_dir, verify_cmd)
-                    code_used = content[:400]
-                elif tests:
-                    ok, reason, code_used = run_python_verifier(content, tests)
-                else:
-                    ok, reason, code_used = (bool(content.strip()), "OK" if content.strip() else "Empty output", content)
-
+                passed_cnt, failed_cnt = _parse_test_progress(reason)
                 b_ms = round((time.perf_counter() - b_t0) * 1000, 1)
                 branch_logs.append({
                     "tier": tier_idx + 1,
                     "profile": target_profile,
                     "branch": b_idx + 1,
+                    "loop_passes": int(req_k.get("loop_passes") or 1),
+                    "parallel_wave": False,
+                    "synthesis": is_synth_branch,
+                    "early_pruned": early_pruned,
+                    "passed_tests": passed_cnt,
+                    "failed_tests": failed_cnt,
                     "thinking": bool((req_k.get("chat_template_kwargs") or {}).get("enable_thinking", False)),
                     "temperature": req_k.get("temperature"),
                     "http_status": st,
@@ -282,10 +549,16 @@ def sprout_solve(
                     final_ok = True
                     break
 
-                # Record compact diagnosis for the next rolled-back branch
                 fp = _compact_code_fingerprint(code_used) if code_used else ""
                 err_one_line = " | ".join(reason.splitlines()[-3:])[:260]
                 compact_failures.append(f"ошибка `{err_one_line}`" + (f" (подход: {fp[:100]})" if fp else ""))
+                if not early_pruned and code_used:
+                    partial_candidates.append({
+                        "passed": passed_cnt,
+                        "failed": failed_cnt,
+                        "err": err_one_line[:180],
+                        "snippet": content[:900],
+                    })
 
             if final_ok:
                 break
@@ -300,12 +573,14 @@ def sprout_solve(
 
     raw_first_ok = bool(branch_logs and branch_logs[0]["ok"])
     repaired_by_sprout = final_ok and not raw_first_ok and final_profile == chain[0]
+    repaired_by_loop_t2 = bool(repaired_by_sprout and branch_logs and branch_logs[-1].get("loop_passes") == 2)
     escalated = final_ok and final_profile != chain[0]
 
     result = {
         "ok": final_ok,
         "raw_pass_at_1": raw_first_ok,
         "repaired_by_sprout": repaired_by_sprout,
+        "repaired_by_loop_t2": repaired_by_loop_t2,
         "escalated": escalated,
         "winning_profile": final_profile if final_ok else None,
         "total_branches": len(branch_logs),
@@ -318,18 +593,30 @@ def sprout_solve(
 
     if log_traj and (repaired_by_sprout or escalated or not final_ok):
         try:
+            win_txt = _redact_secrets(
+                (((final_resp.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+            )
+            safe_msgs = [
+                {"role": m.get("role", "user"), "content": _redact_secrets(str(m.get("content") or ""))}
+                for m in base_msgs
+            ]
+            rec = {
+                "ts": time.time(),
+                "ok": final_ok,
+                "raw_pass_at_1": raw_first_ok,
+                "repaired_by_sprout": repaired_by_sprout,
+                "escalated": escalated,
+                "winning_profile": result["winning_profile"],
+                "branches": branch_logs,
+                "messages": safe_msgs,
+                "winning_content": win_txt,
+            }
             with SPROUT_LOG_FILE.open("a", encoding="utf-8") as sf:
-                sf.write(json.dumps({
-                    "ts": time.time(),
-                    "ok": final_ok,
-                    "raw_pass_at_1": raw_first_ok,
-                    "repaired_by_sprout": repaired_by_sprout,
-                    "escalated": escalated,
-                    "winning_profile": result["winning_profile"],
-                    "branches": branch_logs,
-                    "messages": base_msgs,
-                    "winning_content": (((final_resp.get("choices") or [{}])[0].get("message") or {}).get("content") or ""),
-                }, ensure_ascii=False) + "\n")
+                sf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            if repaired_by_sprout and final_ok:
+                # High-signal verified fail->repair trajectory for future Same-Origin OPSD / Multi-Turn RL flywheel!
+                with SPROUT_FLYWHEEL_FILE.open("a", encoding="utf-8") as ff:
+                    ff.write(json.dumps(rec, ensure_ascii=False) + "\n")
         except Exception:
             pass
 

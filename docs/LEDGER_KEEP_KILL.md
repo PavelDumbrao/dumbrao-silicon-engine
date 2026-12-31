@@ -1,4 +1,4 @@
-# Complete Scientific KEEP / KILL Ledger (Phases 1–17, Apple M2 Max 64 GB)
+# Complete Scientific KEEP / KILL Ledger (Phases 1–21, Apple M2 Max 64 GB)
 
 > **Policy:** Every hypothesis in this project was either **KEPT** based on reproducible end-to-end live measurements (`QG2` / `QG4` / `QG5` / locked blind `QG6` / `200K–512K` Needle / `swap_delta_mb == 0.0`) or **KILLED** with exact evidence so future Apple Silicon engineers never waste weeks repeating dead ends.
 
@@ -18,6 +18,8 @@
 | 8 | **`DSV41X-Sushi v2.0` (`552B` DeepSeek-V4.1): Metal 3 + Non-NAX `SMAT` + `MARKOV_Q8` + `LAYER_TOPK=5` + Joint Slot-Bias Duality + Pure `LRU` + A100 `k5-recovery-v2-folded` + `H14` Hysteresis** | P1–12 | **`12.1 → 34.51 tok/s` (`2.85×` vs stock!)**, **`17/17 (100% ALL_OK, code 4/4 > stock 3/4)`**, GOLD `KLD 0.030`, `262K` ctx (`232,917`-tok Needle `5/5`), `--vision-dynamic` (`0 B` at rest), `0.0 MB` swap | `patches/dsv41x_sushi_v2.patch` |
 | 9 | **Zero-Xcode Runtime MSL JIT Build (`Zig 0.17.1`, `-Dno-metallib=true`)** | P2 | Compiles custom Sushi fork on macOS without Xcode.app (`0 B` overhead after PSO warmup) | `patches/dsv41x_sushi_v2.patch` |
 | 10 | **Preserved Rollback Anchor `oMLX Mixed48` (`fast-omlx`)** | P10–12 | `33.66 GiB`, `88/100 (91/100 w/ SG)` `QG5`, `46/50` `QG6`, `245K` 5-depth Needle (`affine8`), native local Vision | `engine/dse_server.py` |
+| 11 | **Phase 18 Native BF16 RL Promotion on Oracle-A 162 Q8 Dense (`Qwen4-35B-A3B-Unbound`)** | P18 | Lifted single-pass `QG5` to **`91/100 (91.0%, CI [83.8, 95.2])`** (`ru 20/20`, `mcp 20/20`, `logic 19/20`, `sec 18/20`) and blind **`QG6` to `46/50 (92.0%, CI [81.2, 96.8])`** (`logic 10/10`, `mcp 10/10`, `code 9/10`) @ `98.2–103.9 tok/s` (`135.6` code), `0.0 MB` swap | `results/phase21_dse_v4_full_qg5_qg6_cert.json` |
+| 12 | **Native Zig/Metal `dmlx-loop` (`T=2`, 56-Layer Recurrent Depth, Zero-LoRA `44.5 MiB` Bridge) + `SPROUT v3` 3-Stage Escalation (`DSE v4.0`)** | P20–21 | 6 fused Metal kernels (`0` edits to `T=1`), `100%` bit-exact `T=1` state isolation, **`43.47 tok/s`** (`101.4%` of `40/56` roofline, `+48%` vs Python MLX), single-pass **`QG5 92/100`** (`-6.9%` tok/solved); **`SPROUT v3` (`T=1→Clean T=2→Diag T=2`)** **`18/20 (90.0%, +20 pp)`** `QG5_Code20` & **`10/10 (100%)`** 2-branch `QG6_Code10` (`27/30 = 90%` combined 3-branch, `3.0–3.4s` med wall, `0%` thermal throttle over `36.4 min`, `swap_delta = -104 MB`) | `patches/dmlx_v4_oracle_a_and_native_loop_t2.patch`, `results/phase21_*.json` |
 
 ---
 
@@ -40,3 +42,5 @@
 | 13 | **`Looped-Qwen3.8` (`--loop-depth 2/3`) & `Qwen3.8 --mtp-min-depth 4`** | P1 | `-28.2%` speed, `131K → 64K` ctx, tools `8/8 → 6/8`; `w5` verify-width cliff (`16.3 → 45.5 ms/tok`) | Keep `--no-loop` and adaptive MTP on `Qwen3.8` |
 | 14 | **`GLM-5.4-Uncensored-GSQ-RCO` (`185 GB`) on 64 GB Mac** | P9 | High quantization distortion (`KL 0.538`) + unverified offload on 64 GB UMA | Stick to `Qwen4-35B` (`21 GiB`) + `DeepSeek-V4.1` (`51.3 GiB`) |
 | 15 | **Global `sysctl iogpu.wired_limit_mb` override on 64 GB** | P1 | Starves macOS `mmap`/SSD page cache; degrades streaming throughput | Keep macOS default `51.84 GiB` Metal limit |
+| 16 | **Faithful ICML-2026 `LatentMAS` (`W_a` `16.8 MB` Latent KV Handoff)** | P20A | Matched control scored `4/9 == 4/9` (`0` quality lift, `1.07 ms/step` theoretical saving) | Do not add `W_a` latent handoff to production engine |
+| 17 | **`LoopCD-Hidden` Contrastive Decoding on `T=2` (`omega=0.15 / 0.25`)** | P20C | After fixing `.eval()`, both `omega=0.15` (`14/20`, `449.7` tok) and `omega=0.25` (`14/20`, `413.6` tok) lost to pure `T=2 (omega=0.0)` (`15/20`, `417.6` tok) with `0` new rescues | Keep pure `T=2 (omega=0.0)` without contrastive hidden subtraction |

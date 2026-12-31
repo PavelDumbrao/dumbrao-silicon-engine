@@ -77,13 +77,17 @@ DMLX_BIN = os.environ.get("DSE_DMLX_BIN", str(DSE_HOME / "Lab" / "engines" / "dm
 DMLX_MIXED_MODEL_DIR = os.environ.get("DSE_DMLX_MODEL_DIR", str(MODELS_DIR / "dmlx-models" / "Qwen4-35B-A3B-Unbound-dmlx-Mixed"))
 DMLX_Q4_FALLBACK_DIR = str(MODELS_DIR / "dmlx-models" / "Qwen4-35B-A3B-Unbound-Q4g64")
 DMLX_MODEL_DIR = DMLX_MIXED_MODEL_DIR if Path(DMLX_MIXED_MODEL_DIR, "config.json").exists() else DMLX_Q4_FALLBACK_DIR
-DSE_VERSION = "dumbrao-silicon-engine-v3.1"
+QWEN4_LOOP_BRIDGE_FILE = os.environ.get(
+    "DSE_LOOP_BRIDGE_FILE",
+    str(MODELS_DIR / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
+)
+DSE_VERSION = "dumbrao-silicon-engine-v4.0"
 DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
 
 def compute_weights_fingerprint() -> str:
-    """H4 Prefix/Response Cache Invalidation Hash over active dmlx binary, weights manifest, and DFlash2 adapter."""
+    """H4 Prefix/Response Cache Invalidation Hash over active dmlx binary, weights manifest, DFlash2 & Loop bridge."""
     h = hashlib.sha256()
     for p_str in (
         DMLX_BIN,
@@ -91,6 +95,7 @@ def compute_weights_fingerprint() -> str:
         str(Path(DMLX_MODEL_DIR) / "model.safetensors.index.json"),
         str(Path(DFLASH2_PAVEL_DIR) / "config.json"),
         str(Path(DFLASH2_PAVEL_DIR) / "model.safetensors"),
+        QWEN4_LOOP_BRIDGE_FILE,
     ):
         p = Path(p_str)
         if p.exists():
@@ -321,6 +326,7 @@ PROFILES: dict[str, dict[str, Any]] = {
         "aliases": [
             "fast", "dmlx-mixed", "dmlx", "dmlx-fast", "dmlx-turbo",
             "dumbrao-fast", "dumbrao-dmlx", "dumbrao-dmlx-mixed", "dumbrao-pavel", "pavel", "dumbrao-turbo",
+            "dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop",
             "qwen4-35b-uncensored", "qwen4-dmlx", "qwen4-35b-a3b-unbound-dmlx-mixed",
             "claude-haiku-4-5", "claude-3-5-haiku-latest", "haiku",
         ],
@@ -329,6 +335,7 @@ PROFILES: dict[str, dict[str, Any]] = {
         "uncensored": True,
         "env": {
             "DMLX_QWEN4_DFLASH2_DIR": DFLASH2_PAVEL_DIR,
+            **({"DMLX_QWEN4_LOOP_BRIDGE": QWEN4_LOOP_BRIDGE_FILE} if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else {}),
         },
         "cmd": [
             DMLX_BIN, "serve",
@@ -336,8 +343,8 @@ PROFILES: dict[str, dict[str, Any]] = {
             "--port", "11439",
             "--kv-quant", "q8",
             "--max-kv-size", DSE_DMLX_MAX_KV_SIZE,
-            "--speculative-mtp", "7",
-            "--prefix-cache-mb", "4096",
+            "--speculative-mtp", os.environ.get("DSE_DMLX_SPEC_MTP", "15"),
+            "--prefix-cache-mb", os.environ.get("DSE_DMLX_PREFIX_CACHE_MB", "8192"),
             "--prefix-cache-entries", "16",
         ],
     },
@@ -1134,6 +1141,8 @@ def anthropic_to_openai(payload: dict[str, Any]) -> dict[str, Any]:
         oai["top_p"] = payload["top_p"]
     if "stop_sequences" in payload:
         oai["stop"] = payload["stop_sequences"]
+    if "loop_passes" in payload:
+        oai["loop_passes"] = payload["loop_passes"]
 
     if isinstance(payload.get("tools"), list) and payload["tools"]:
         oai["tools"] = [
@@ -1384,6 +1393,18 @@ def _execute_oai_request_inner(
 
     fwd = canonicalize_prefix(payload)
     dse2_extra = _apply_dse2_personalization(req_model, fwd, req_headers)
+    req_model_low = req_model.strip().lower()
+    if profile == "fast":
+        hdr_lp = _hdr(req_headers, "X-DSE-Loop-Passes").strip()
+        if "loop_passes" not in fwd:
+            if hdr_lp.isdigit():
+                fwd["loop_passes"] = int(hdr_lp)
+            elif req_model_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop"):
+                fwd["loop_passes"] = 2
+        if "loop_passes" in fwd:
+            dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
+    else:
+        fwd.pop("loop_passes", None)
     fwd["model"] = cfg["backend_model"]
 
     # Auto reasoning_effort + max_tokens>=3072 guard for DeepSeek-V4.1 (LAB_13: 2048 truncated complex Python)
@@ -1629,6 +1650,9 @@ class DSEHandler(BaseHTTPRequestHandler):
                 "deepseek_auto_effort_min_tokens": 3072,
                 "deepseek_h14_prefetch_guard": 16384,
                 "deepseek_h14_hysteresis_off": 12288,
+                "dse_v4_native_loop_bridge_ready": Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
+                "dse_v4_loop_bridge_file": Path(QWEN4_LOOP_BRIDGE_FILE).name if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else None,
+                "dse_v4_sprout_v3_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v31_sprout_checkpointing_ready": _sprout_agent is not None,
                 "dse_v31_advisor_bridge_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
                 "dse_v31_auto_media_proxy_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
@@ -1692,6 +1716,7 @@ class DSEHandler(BaseHTTPRequestHandler):
             models = [
                 {"id": "dumbrao-auto", "object": "model", "created": now, "owned_by": DSE_VERSION},
                 {"id": "dumbrao-pavel", "object": "model", "created": now, "owned_by": f"{DSE_VERSION}/office-pack"},
+                {"id": "dumbrao-loop", "object": "model", "created": now, "owned_by": f"{DSE_VERSION}/dmlx-loop-t2-56L"},
                 {"id": "advisor-opus", "object": "model", "created": now, "owned_by": "aie-model-hub/claude-opus-smart"},
                 {"id": "advisor-neon", "object": "model", "created": now, "owned_by": "aie-model-hub/gemini-4-neon"},
                 {"id": "advisor-helium", "object": "model", "created": now, "owned_by": "aie-model-hub/gemini-4-helium"},
@@ -1891,6 +1916,8 @@ class DSEHandler(BaseHTTPRequestHandler):
                     "content": f"Автопроверка провалилась: {reason1}. Исправь ошибку и верни ПОЛНЫЙ исправленный ответ строго по формату.",
                 })
                 rep_body["messages"] = msgs
+                if profile == "fast" and Path(QWEN4_LOOP_BRIDGE_FILE).exists():
+                    rep_body.setdefault("loop_passes", 2)
                 st2, _, dt2, _ = execute_oai_request(rep_body, req_hdrs, forced_profile=profile)
                 if st2 == 200:
                     resp2 = json.loads(dt2.decode("utf-8"))
@@ -2051,7 +2078,19 @@ class DSEHandler(BaseHTTPRequestHandler):
                     self._send_json(503, {"error": str(e)})
                     return
                 fwd = canonicalize_prefix(payload)
-                dse2_extra = _apply_dse2_personalization(str(payload.get("model") or "auto"), fwd, dict(self.headers))
+                req_m_stream = str(payload.get("model") or "auto")
+                dse2_extra = _apply_dse2_personalization(req_m_stream, fwd, dict(self.headers))
+                if profile == "fast":
+                    hdr_lp = _hdr(dict(self.headers), "X-DSE-Loop-Passes").strip()
+                    if "loop_passes" not in fwd:
+                        if hdr_lp.isdigit():
+                            fwd["loop_passes"] = int(hdr_lp)
+                        elif req_m_stream.strip().lower() in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop"):
+                            fwd["loop_passes"] = 2
+                    if "loop_passes" in fwd:
+                        dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
+                else:
+                    fwd.pop("loop_passes", None)
                 fwd["model"] = cfg["backend_model"]
                 if cfg.get("sushi_qwen_req_bug") and fwd.get("tools") and (fwd.get("tool_choice") == "required" or isinstance(fwd.get("tool_choice"), dict)):
                     fwd["tool_choice"] = "auto"
