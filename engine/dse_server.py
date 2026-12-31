@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Dumbrao Silicon Engine (DSE) v3.1 — Unified Sovereign Local AI-OS Meta-Engine for Apple Silicon 64 GB:
+Dumbrao Silicon Engine (DSE) v3.0 — Unified Sovereign Local AI-OS Meta-Engine for Apple M2 Max 64 GB:
   - DEFAULT 24/7 ENGINE `fast` (`dmlx-Mixed v4`): custom Zig/Metal Oracle-A mixed Q8_G64 (162 dense
     matrices: self_attn + linear_attn/GDN + shared_expert + PLE, BF16-MMA WK=8) + 1-shot Q4_G64 MoE
     + DFlash2-Pavel-v2 (720 leak-free on-policy trajectories, +16% live A/B):
@@ -36,52 +36,73 @@ from pathlib import Path
 from typing import Any
 
 HOME = Path.home()
-DSE_HOME = Path(os.environ.get("DSE_HOME", str(HOME / "01-AI-Office")))
-REPO_ROOT = Path(__file__).resolve().parent.parent
-ENGINE_DIR = Path(os.environ.get("DSE_ENGINE_DIR", str(Path(__file__).resolve().parent)))
-STATE_ROOT = Path(os.environ.get("DSE_STATE_DIR", str(DSE_HOME / "Engine")))
-STATE_ROOT.mkdir(parents=True, exist_ok=True)
-METRICS_FILE = STATE_ROOT / "dse_metrics.jsonl"
-REPAIR_LOG_FILE = STATE_ROOT / "repair_trajectories.jsonl"
-STATE_FILE = STATE_ROOT / "dse_state.json"
+ENGINE_DIR = HOME / "01-AI-Office" / "Engine"
+ENGINE_DIR.mkdir(parents=True, exist_ok=True)
+METRICS_FILE = ENGINE_DIR / "dse_metrics.jsonl"
+REPAIR_LOG_FILE = ENGINE_DIR / "repair_trajectories.jsonl"
+STATE_FILE = ENGINE_DIR / "dse_state.json"
 
 sys.path.insert(0, str(ENGINE_DIR))
 try:
     import temporal_graphrag as _tgrag
 except Exception:
     _tgrag = None
-
-
-def _opt_import(mod_name: str):
-    try:
-        return __import__(f"dse_v2.{mod_name}", fromlist=[mod_name])
-    except Exception as _exc:
-        print(f"[DSE v3.1] WARN optional module dse_v2.{mod_name} unavailable: {_exc}", file=sys.stderr)
-        return None
-
-
-_office_pack = _opt_import("office_pack")
-_engram = _opt_import("engram_memory")
-_doctor = _opt_import("dse_doctor")
-_secret_guard = _opt_import("secret_guard")
-_advisor_bridge = _opt_import("advisor_bridge")
-_sprout_agent = _opt_import("sprout_agent")
+try:
+    from dse_v2 import office_pack as _office_pack
+    from dse_v2 import engram_memory as _engram
+    from dse_v2 import dse_doctor as _doctor
+    from dse_v2 import secret_guard as _secret_guard
+    from dse_v2 import advisor_bridge as _advisor_bridge
+    from dse_v2 import sprout_agent as _sprout_agent
+    from dse_v2 import sprout_v4_oracle as _sprout_v4
+    from dse_v2 import flywheel_telemetry as _flywheel
+    from dse_v2 import council_ask as _council_ask
+except Exception:
+    _office_pack = None
+    _engram = None
+    _doctor = None
+    _secret_guard = None
+    _advisor_bridge = None
+    _sprout_agent = None
+    _sprout_v4 = None
+    _flywheel = None
+    _council_ask = None
 
 QWEN4_MODEL_KEY = "Qwen4-35B-A3B-Unbound-Mixed48-ple3b-mtpRU"
-MODELS_DIR = Path(os.environ.get("DSE_MODELS_DIR", str(DSE_HOME / "Models")))
-DFLASH2_PAVEL_V1_DIR = str(MODELS_DIR / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v1")
-DFLASH2_PAVEL_V2_DIR = str(MODELS_DIR / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v2")
-DFLASH2_PAVEL_DIR = os.environ.get("DSE_DFLASH2_DIR") or (DFLASH2_PAVEL_V2_DIR if Path(DFLASH2_PAVEL_V2_DIR, "model.safetensors").exists() else DFLASH2_PAVEL_V1_DIR)
+DFLASH2_PAVEL_V1_DIR = str(HOME / "01-AI-Office" / "Models" / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v1")
+DFLASH2_PAVEL_V2_DIR = str(HOME / "01-AI-Office" / "Models" / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v2")
+DFLASH2_PAVEL_DIR = DFLASH2_PAVEL_V2_DIR if Path(DFLASH2_PAVEL_V2_DIR, "model.safetensors").exists() else DFLASH2_PAVEL_V1_DIR
 OMLX_MODEL_SETTINGS = HOME / ".omlx" / "model_settings.json"
-DMLX_BIN = os.environ.get("DSE_DMLX_BIN", str(DSE_HOME / "Lab" / "engines" / "dmlx" / "dmlx"))
-DMLX_MIXED_MODEL_DIR = os.environ.get("DSE_DMLX_MODEL_DIR", str(MODELS_DIR / "dmlx-models" / "Qwen4-35B-A3B-Unbound-dmlx-Mixed"))
-DMLX_Q4_FALLBACK_DIR = str(MODELS_DIR / "dmlx-models" / "Qwen4-35B-A3B-Unbound-Q4g64")
+DMLX_BIN = str(HOME / "01-AI-Office" / "Lab" / "engines" / "dmlx" / "dmlx")
+DMLX_MIXED_MODEL_DIR = str(HOME / "01-AI-Office" / "Models" / "dmlx-models" / "Qwen4-35B-A3B-Unbound-dmlx-Mixed")
+DMLX_Q4_FALLBACK_DIR = str(HOME / "01-AI-Office" / "Models" / "dmlx-models" / "Qwen4-35B-A3B-Unbound-Q4g64")
 DMLX_MODEL_DIR = DMLX_MIXED_MODEL_DIR if Path(DMLX_MIXED_MODEL_DIR, "config.json").exists() else DMLX_Q4_FALLBACK_DIR
-QWEN4_LOOP_BRIDGE_FILE = os.environ.get(
-    "DSE_LOOP_BRIDGE_FILE",
-    str(MODELS_DIR / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
+QWEN4_LOOP_BRIDGE_DIR_V4 = HOME / "01-AI-Office" / "Models" / "adapters" / "qwen4_loop_bridge_v4_pre10"
+QWEN4_LOOP_BRIDGE_REGISTRY = {
+    "default": {
+        "file": str(QWEN4_LOOP_BRIDGE_DIR_V4 / "ckpt_default_alesha_v3.safetensors"),
+        "fallback": str(HOME / "01-AI-Office" / "Models" / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
+        "role": "Universal T=2 Champion (Blind QG8 45/50=90.0%, code_hard 9/10, 59.8 t/s, 0 CJK)",
+    },
+    "icpc_hard": {
+        "file": str(QWEN4_LOOP_BRIDGE_DIR_V4 / "ckpt_icpc_hard_i4_pre10.safetensors"),
+        "fallback": str(HOME / "01-AI-Office" / "Models" / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
+        "role": "PRE-10 I4 RLCSD Bridge-VD-OPSD (DEV-UNSEEN-36 Hard 7/20 > T=1, Blind QG8 44/50 & sec 7/10 #1, HEFix 30/30 @ 53.1 t/s)",
+    },
+    "critic": {
+        "file": str(QWEN4_LOOP_BRIDGE_DIR_V4 / "ckpt_critic_i6_pre10.safetensors"),
+        "fallback": str(HOME / "01-AI-Office" / "Models" / "adapters" / "qwen4_loop_bridge_v3" / "ckpt_best_alesha_v3.safetensors"),
+        "role": "PRE-10 I6 Critique-RL Auditor (83.8% acc, 83.6% Bug Recall +10.9 pp / -40% missed bugs on 80 unseen LCB v6, 52.6 t/s)",
+    },
+}
+DSE_LOOP_BRIDGE_ROLE = os.environ.get("DSE_LOOP_BRIDGE_ROLE", "default").strip().lower()
+_active_bridge_entry = QWEN4_LOOP_BRIDGE_REGISTRY.get(DSE_LOOP_BRIDGE_ROLE) or QWEN4_LOOP_BRIDGE_REGISTRY["default"]
+QWEN4_LOOP_BRIDGE_FILE = (
+    _active_bridge_entry["file"]
+    if Path(_active_bridge_entry["file"]).exists()
+    else _active_bridge_entry["fallback"]
 )
-DSE_VERSION = "dumbrao-silicon-engine-v5.0"
+DSE_VERSION = "dumbrao-silicon-engine-v6.0"
 DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
@@ -108,15 +129,14 @@ def compute_weights_fingerprint() -> str:
 
 WEIGHTS_FINGERPRINT = compute_weights_fingerprint()
 
-PROFILES_DIR = Path(os.environ.get("DSE_PROFILES_DIR", str(REPO_ROOT / "profiles")))
-SUSHI_BIN = os.environ.get("DSE_SUSHI_STOCK_BIN", str(DSE_HOME / "Lab" / "engines" / "sushi" / "sushi-macos-arm64" / "sushi"))
-SUSHI_FORK_BIN = os.environ.get("DSE_SUSHI_BIN", str(DSE_HOME / "Lab" / "dsv41x" / "sushi-src" / "zig-out" / "bin" / "sushi"))
-FORGE_ADAPTER_DIR = os.environ.get("DSE_FORGE_ADAPTER_DIR", str(MODELS_DIR / "adapters" / "dumbrao-dsv41-k5-recovery-v2-folded"))
-DSPARK_R3_FOLDED_FILE = str(MODELS_DIR / "adapters" / "dspark_r3_v1" / "folded_dspark_b5.safetensors")
-BIAS_U_BALANCED = str(PROFILES_DIR / "bias_u_balanced.txt")
-BIAS_U_TURBO_SAFE = str(PROFILES_DIR / "bias_u_turbo_safe.txt")
-BIAS_DUAL_SAFE = str(PROFILES_DIR / "bias_dual_safe.txt")
-CACHE_PROFILE_L2039_BALANCED = str(PROFILES_DIR / "cache_profile_l2039_balanced.json")
+SUSHI_BIN = str(HOME / "01-AI-Office" / "Lab" / "engines" / "sushi" / "sushi-macos-arm64" / "sushi")
+SUSHI_FORK_BIN = str(HOME / "01-AI-Office" / "Lab" / "dsv41x" / "sushi-src" / "zig-out" / "bin" / "sushi")
+FORGE_ADAPTER_DIR = str(HOME / "01-AI-Office" / "Models" / "adapters" / "dumbrao-dsv41-k5-recovery-v2-folded")
+DSPARK_R3_FOLDED_FILE = str(HOME / "01-AI-Office" / "Models" / "adapters" / "dspark_r3_v1" / "folded_dspark_b5.safetensors")
+BIAS_U_BALANCED = str(HOME / "01-AI-Office" / "Lab" / "dsv41x" / "profiles" / "bias_u_balanced.txt")
+BIAS_U_TURBO_SAFE = str(HOME / "01-AI-Office" / "Lab" / "dsv41x" / "profiles" / "bias_u_turbo_safe.txt")
+BIAS_DUAL_SAFE = str(HOME / "01-AI-Office" / "Lab" / "dsv41x" / "profiles" / "bias_dual_safe.txt")
+CACHE_PROFILE_L2039_BALANCED = str(HOME / "01-AI-Office" / "Lab" / "dsv41x" / "profiles" / "cache_profile_l2039_balanced.json")
 OMLX_BIN = "/Applications/oMLX.app/Contents/MacOS/omlx-cli"
 LLAMA_BIN = str(HOME / "01-AI-Office" / "Lab" / "engines" / "llama.cpp-master" / "build" / "bin" / "llama-server")
 DSV41X_METAL_DIR = HOME / "01-AI-Office" / "Lab" / "dsv41x" / "metal_engine"
@@ -336,13 +356,13 @@ PROFILES: dict[str, dict[str, Any]] = {
         "uncensored": True,
         "env": {
             "DMLX_QWEN4_DFLASH2_DIR": DFLASH2_PAVEL_DIR,
+            **({"DMLX_QWEN4_LOOP_BRIDGE": QWEN4_LOOP_BRIDGE_FILE} if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else {}),
             "DMLX_PREFIX_L2_DIR": os.environ.get(
                 "DSE_DMLX_PREFIX_L2_DIR",
-                str(DSE_HOME / "Cache" / f"dmlx_l2_{WEIGHTS_FINGERPRINT}"),
+                str(HOME / "01-AI-Office" / "Cache" / f"dmlx_l2_{WEIGHTS_FINGERPRINT}"),
             ),
             "DMLX_PREFIX_L2_MAX_GB": os.environ.get("DSE_DMLX_PREFIX_L2_MAX_GB", "24"),
-            "DMLX_SSD_DAILY_WRITE_GB": os.environ.get("DSE_SSD_DAILY_WRITE_GB", "128"),
-            **({"DMLX_QWEN4_LOOP_BRIDGE": QWEN4_LOOP_BRIDGE_FILE} if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else {}),
+            "DMLX_SSD_DAILY_WRITE_GB": os.environ.get("DSE_DMLX_SSD_DAILY_WRITE_GB", "128"),
         },
         "cmd": [
             DMLX_BIN, "serve",
@@ -1381,7 +1401,7 @@ def _execute_oai_request_inner(
                         "X-DSE-Profile": "cloud-media-proxy",
                         "X-DSE-Cloud-Model": hub_model,
                         "X-DSE-Media-Kinds": ",".join(media_kinds),
-                        "X-DSE-Media-Proxy": f"cloud-gateway->{hub_model}",
+                        "X-DSE-Media-Proxy": f"aie-hub->{hub_model}",
                     }
                     log_metric({
                         "ts": time.time(), "req_model": req_model, "profile": "cloud-media-proxy",
@@ -1402,6 +1422,7 @@ def _execute_oai_request_inner(
 
     fwd = canonicalize_prefix(payload)
     dse2_extra = _apply_dse2_personalization(req_model, fwd, req_headers)
+    # DSE v5.0 native dmlx-loop T=2 + opt-in H23-CLEAN-BYPASS128 routing via alias, headers, or payload
     req_model_low = req_model.strip().lower()
     if profile == "fast":
         hdr_lp = _hdr(req_headers, "X-DSE-Loop-Passes").strip()
@@ -1668,11 +1689,13 @@ class DSEHandler(BaseHTTPRequestHandler):
                 "deepseek_auto_effort_min_tokens": 3072,
                 "deepseek_h14_prefetch_guard": 16384,
                 "deepseek_h14_hysteresis_off": 12288,
+                "dse_v51_sprout_v4_oracle_ready": _sprout_v4 is not None,
+                "dse_v51_flywheel_telemetry_ready": _flywheel is not None,
+                "dse_v41_loop_dflash2_enabled": os.environ.get("DMLX_QWEN4_LOOP_SPEC", "1") != "0" and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
+                "dse_v41_sprout_v32_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v4_native_loop_bridge_ready": Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v4_loop_bridge_file": Path(QWEN4_LOOP_BRIDGE_FILE).name if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else None,
                 "dse_v4_sprout_v3_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
-                "dse_v41_loop_dflash2_enabled": os.environ.get("DMLX_QWEN4_LOOP_SPEC", "1") != "0" and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
-                "dse_v41_sprout_v32_ready": _sprout_agent is not None and Path(QWEN4_LOOP_BRIDGE_FILE).exists(),
                 "dse_v31_sprout_checkpointing_ready": _sprout_agent is not None,
                 "dse_v31_advisor_bridge_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
                 "dse_v31_auto_media_proxy_ready": bool(_advisor_bridge is not None and _advisor_bridge.hub_configured()),
@@ -1719,6 +1742,34 @@ class DSEHandler(BaseHTTPRequestHandler):
                 "dsv41x_toolkit_dir": str(DSV41X_METAL_DIR),
                 "binaries": bins,
                 "verified_ledger": DSV41X_VERIFIED_LEDGER,
+            })
+            return
+        if path == "/dse/flywheel/stats":
+            if _flywheel is None:
+                self._send_json(503, {"ok": False, "error": "flywheel_telemetry unavailable"})
+                return
+            self._send_json(200, {"ok": True, **_flywheel.get_stats()})
+            return
+        if path == "/dse/council/stats":
+            if _council_ask is None:
+                self._send_json(503, {"ok": False, "error": "council_ask unavailable"})
+                return
+            self._send_json(200, {"ok": True, **_council_ask.get_council_flywheel_stats()})
+            return
+        if path == "/dse/bridges":
+            self._send_json(200, {
+                "ok": True,
+                "engine": DSE_VERSION,
+                "active_role": DSE_LOOP_BRIDGE_ROLE,
+                "active_file": Path(QWEN4_LOOP_BRIDGE_FILE).name,
+                "bridges": {
+                    k: {
+                        "file": Path(v["file"]).name,
+                        "present": Path(v["file"]).exists(),
+                        "role": v["role"],
+                    }
+                    for k, v in QWEN4_LOOP_BRIDGE_REGISTRY.items()
+                },
             })
             return
         if path == "/dse/metrics":
@@ -1842,7 +1893,115 @@ class DSEHandler(BaseHTTPRequestHandler):
 
             try:
                 res = _sprout_agent.sprout_solve(payload, _sprout_exec)
+                if _flywheel is not None:
+                    try:
+                        _flywheel.record_event(
+                            kind="sprout_v4_rescue" if res.get("repaired_by_sprout") else "sprout_solve",
+                            model=str((payload.get("request") or {}).get("model") or "dumbrao-fast"),
+                            profile=str(res.get("winning_profile") or "fast"),
+                            loop_passes=2 if res.get("repaired_by_loop_t2") else 1,
+                            wall_ms=float(res.get("wall_ms") or 0.0),
+                            ok=bool(res.get("ok")),
+                            extra={
+                                "repaired_by_sprout": bool(res.get("repaired_by_sprout")),
+                                "total_branches": int(res.get("total_branches") or 0),
+                                "raw_pass_at_1": bool(res.get("raw_pass_at_1")),
+                            },
+                        )
+                    except Exception:
+                        pass
                 self._send_json(200, res)
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/dse/sprout/v4/select":
+            if _sprout_v4 is None:
+                self._send_json(503, {"ok": False, "error": "sprout_v4_oracle unavailable"})
+                return
+            try:
+                sel = _sprout_v4.select_best_candidate_sprout_v4(
+                    candidates=list(payload.get("candidates") or []),
+                    entry_point=str(payload.get("entry_point") or ""),
+                    brute_force_oracle=payload.get("brute_force_oracle"),
+                    public_tests=str(payload.get("public_tests") or ""),
+                    self_test_suites=list(payload.get("self_test_suites") or []),
+                    fuzz_cases=int(payload.get("fuzz_cases") or 20),
+                )
+                self._send_json(200, {"ok": True, **sel})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/dse/council/ask":
+            if _council_ask is None:
+                self._send_json(503, {"ok": False, "error": "council_ask unavailable"})
+                return
+            if _hdr(self.headers, "X-DSE-Local-Only").lower() in ("1", "true", "yes"):
+                self._send_json(403, {"ok": False, "error": "Blocked by X-DSE-Local-Only privacy policy"})
+                return
+            try:
+                prob = str(payload.get("problem") or payload.get("prompt") or "")
+                teachers_in = payload.get("teachers")
+                if not teachers_in and payload.get("teacher"):
+                    teachers_in = [str(payload["teacher"])]
+                teachers = tuple(teachers_in) if isinstance(teachers_in, list) and teachers_in else _council_ask.DEFAULT_COUNCIL_TEACHERS
+                res = _council_ask.request_council_strategy_card(prob, teachers=teachers, timeout=float(payload.get("timeout") or 45.0))
+                if payload.get("record_owngold") and res.get("ok") and payload.get("own_win_text"):
+                    _council_ask.record_owngold_rescue(
+                        problem_abstract=prob,
+                        bare_fail_text=str(payload.get("bare_fail_text") or ""),
+                        own_win_text=str(payload.get("own_win_text") or ""),
+                        card=res["card"],
+                        teacher=res["teacher"],
+                    )
+                self._send_json(200 if res.get("ok") else 502, res)
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/dse/council/solve":
+            if _council_ask is None:
+                self._send_json(503, {"ok": False, "error": "council_ask unavailable"})
+                return
+            allow_cloud = _hdr(self.headers, "X-DSE-Local-Only").lower() not in ("1", "true", "yes")
+            req_hdrs = dict(self.headers)
+            req_hdrs["X-DSE-No-Cache"] = "1"
+            req_hdrs["X-DSE-Loop-Passes"] = str(int(payload.get("loop_passes") or 2))
+
+            def _local_chat(msgs: list[dict[str, str]], mtoks: int, think: bool) -> dict[str, Any]:
+                body = {
+                    "model": "dumbrao-loop",
+                    "messages": msgs,
+                    "temperature": 0.0,
+                    "max_tokens": mtoks,
+                    "loop_passes": int(payload.get("loop_passes") or 2),
+                    "enable_thinking": think,
+                    "chat_template_kwargs": {"enable_thinking": think},
+                }
+                st, _, dt, _ = execute_oai_request(body, req_hdrs, forced_profile="fast")
+                try:
+                    obj = json.loads(dt.decode("utf-8"))
+                    msg = (obj.get("choices") or [{}])[0].get("message") or {}
+                    return {"status": st, "content": msg.get("content") or "", "reasoning": msg.get("reasoning_content") or ""}
+                except Exception:
+                    return {"status": st, "content": "", "reasoning": ""}
+
+            try:
+                prob = str(payload.get("problem") or payload.get("prompt") or "")
+                teachers_in = payload.get("teachers")
+                teachers = tuple(teachers_in) if isinstance(teachers_in, list) and teachers_in else _council_ask.DEFAULT_COUNCIL_TEACHERS
+                res = _council_ask.solve_with_council_escalation(
+                    prob,
+                    local_chat_fn=_local_chat,
+                    test_code=str(payload.get("test_code") or ""),
+                    allow_cloud=allow_cloud,
+                    teachers=teachers,
+                    max_tokens=int(payload.get("max_tokens") or 1536),
+                    enable_thinking=bool(payload.get("enable_thinking", True)),
+                    max_council_teachers=int(payload.get("max_council_teachers") or 2),
+                )
+                self._send_json(200 if res.get("ok") else 422, res)
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": str(e)})
             return
@@ -2103,25 +2262,15 @@ class DSEHandler(BaseHTTPRequestHandler):
                 dse2_extra = _apply_dse2_personalization(req_m_stream, fwd, dict(self.headers))
                 if profile == "fast":
                     hdr_lp = _hdr(dict(self.headers), "X-DSE-Loop-Passes").strip()
-                    hdr_bp = _hdr(dict(self.headers), "X-DSE-Loop-Bypass-Toks").strip()
-                    req_ms_low = req_m_stream.strip().lower()
                     if "loop_passes" not in fwd:
                         if hdr_lp.isdigit():
                             fwd["loop_passes"] = int(hdr_lp)
-                        elif req_ms_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop", "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
+                        elif req_m_stream.strip().lower() in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop"):
                             fwd["loop_passes"] = 2
-                    if "loop_bypass_toks" not in fwd:
-                        if hdr_bp.isdigit():
-                            fwd["loop_bypass_toks"] = int(hdr_bp)
-                        elif req_ms_low in ("dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
-                            fwd["loop_bypass_toks"] = 128
                     if "loop_passes" in fwd:
                         dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
-                    if "loop_bypass_toks" in fwd:
-                        dse2_extra["X-DSE-Loop-Bypass-Toks"] = str(fwd["loop_bypass_toks"])
                 else:
                     fwd.pop("loop_passes", None)
-                    fwd.pop("loop_bypass_toks", None)
                 fwd["model"] = cfg["backend_model"]
                 if cfg.get("sushi_qwen_req_bug") and fwd.get("tools") and (fwd.get("tool_choice") == "required" or isinstance(fwd.get("tool_choice"), dict)):
                     fwd["tool_choice"] = "auto"
@@ -2243,13 +2392,13 @@ def main() -> None:
     signal.signal(signal.SIGINT, _handle_sig)
 
     if preload and preload != "none" and profile_available(preload):
-        print(f"[DSE v4.1] Preloading default profile '{preload}' (fp={WEIGHTS_FINGERPRINT})...", flush=True)
+        print(f"[DSE v4.0] Preloading default profile '{preload}' (fp={WEIGHTS_FINGERPRINT})...", flush=True)
         MANAGER.ensure_loaded(preload)
-        print(f"[DSE v4.1] Profile '{preload}' READY ({MANAGER.last_switch_ms} ms)", flush=True)
+        print(f"[DSE v4.0] Profile '{preload}' READY ({MANAGER.last_switch_ms} ms)", flush=True)
 
     MANAGER.start_idle_fallback_daemon()
     srv = ThreadingHTTPServer((host, port), DSEHandler)
-    print(f"[DSE v4.1] Dumbrao Silicon Engine v4.1 (dmlx-Mixed v4 + Native Loop-DFlash2 T=2 56L + SPROUT v3.2 + max_kv={DSE_DMLX_MAX_KV_SIZE} + OfficePack v3.0 + ENGRAM 512-tok + Advisors & Auto-Media Proxy + DSV41X-Sushi H14 + IdleFallback={MANAGER.idle_fallback_sec:.0f}s + H4 fp={WEIGHTS_FINGERPRINT}) listening on http://{host}:{port}", flush=True)
+    print(f"[DSE v4.0] Dumbrao Silicon Engine v4.0 (dmlx-Mixed v4 + Native Zig/Metal dmlx-loop T=2 56L + DFlash2-Pavel-v2 + SPROUT v3 + max_kv={DSE_DMLX_MAX_KV_SIZE} + OfficePack v3.0 + ENGRAM 512-tok + AIE Hub Advisors & Auto-Media Proxy + DSV41X-Sushi H14 + IdleFallback={MANAGER.idle_fallback_sec:.0f}s + H4 fp={WEIGHTS_FINGERPRINT}) listening on http://{host}:{port}", flush=True)
     srv.serve_forever()
 
 

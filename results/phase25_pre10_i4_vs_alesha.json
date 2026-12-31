@@ -1,0 +1,41 @@
+{
+  "timestamp_msk": "2026-12-31 21:33:05 MSK",
+  "verdict": "KEEP",
+  "mcnemar_cand_vs_base": {
+    "b01_improved": 5,
+    "b10_regressed": 1,
+    "net_delta": 4,
+    "p_exact": 0.21875
+  },
+  "tps_delta_pct": 1.04,
+  "base": {
+    "tag": "alesha_v3",
+    "bridge_path": "<LOCAL_ARTIFACT_PATH>",
+    "n_dev": 36,
+    "dev_passed": 9,
+    "dev_pct": 25.0,
+    "hard_passed": "2/20",
+    "medium_passed": "7/16",
+    "med_tok_s": 50.95,
+    "med_et_per_1k": 6.42,
+    "cjk_total": 0,
+    "r20_benign_pass": "20/20",
+    "swap_delta_mb": -16.0,
+    "wall_s": 916.0
+  },
+  "cand": {
+    "tag": "i4_rlcsd_vd_opsd",
+    "bridge_path": "<LOCAL_ARTIFACT_PATH>",
+    "n_dev": 36,
+    "dev_passed": 13,
+    "dev_pct": 36.1,
+    "hard_passed": "6/20",
+    "medium_passed": "7/16",
+    "med_tok_s": 51.48,
+    "med_et_per_1k": 4.72,
+    "cjk_total": 0,
+    "r20_benign_pass": "20/20",
+    "swap_delta_mb": -32.0,
+    "wall_s": 954.7
+  }
+}

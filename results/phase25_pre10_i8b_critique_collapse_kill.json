@@ -1,0 +1,34 @@
+{
+  "timestamp_msk": "2026-12-31 23:26:11 MSK",
+  "delta_balanced_acc_pp": -30.3,
+  "base": {
+    "tag": "alesha_v3",
+    "n": 80,
+    "tp": 40,
+    "tn": 22,
+    "fp": 3,
+    "fn": 15,
+    "accuracy_pct": 77.5,
+    "bug_recall_pct": 72.7,
+    "pass_specificity_pct": 88.0,
+    "balanced_acc_pct": 80.3,
+    "cjk": 0,
+    "swap_delta_mb": -8.0,
+    "wall_s": 215.3
+  },
+  "cand": {
+    "tag": "i8b_zero_init_pcgrad",
+    "n": 80,
+    "tp": 0,
+    "tn": 25,
+    "fp": 0,
+    "fn": 55,
+    "accuracy_pct": 31.2,
+    "bug_recall_pct": 0.0,
+    "pass_specificity_pct": 100.0,
+    "balanced_acc_pct": 50.0,
+    "cjk": 0,
+    "swap_delta_mb": 0.0,
+    "wall_s": 220.9
+  }
+}

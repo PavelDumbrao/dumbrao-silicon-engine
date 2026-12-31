@@ -19,6 +19,7 @@ FORBIDDEN_PATTERNS = [
     r"ghp_[A-Za-z0-9]{20,}",
     r"gho_[A-Za-z0-9]{20,}",
     r"AIza[0-9A-Za-z\-_]{20,}",
+    r"(?i)\b(?:SavorHeart|PlusVibe|LecAPI|UnoRouter|BeatAPI|Lingsuan|Yiciyuang|Cubence)\b",
 ]
 
 
@@ -41,16 +42,17 @@ def main() -> int:
         if first and first[0].startswith("#!") and first[0].strip() != "#!/usr/bin/env python3":
             errors.append(f"Non-portable shebang in {pf.relative_to(ROOT)}: {first[0]}")
 
-    # 3. Clean-room standalone import test of all 6 dse_v2 modules (must NOT depend on private host modules)
+    # 3. Clean-room standalone import test of all 9 dse_v2 modules (must NOT depend on private host modules)
     imp_cmd = [
         sys.executable, "-B", "-c",
         "import sys; sys.path.insert(0, 'engine'); "
         "import dse_v2.office_pack, dse_v2.engram_memory, dse_v2.dse_doctor, "
-        "dse_v2.secret_guard, dse_v2.advisor_bridge, dse_v2.sprout_agent; "
-        "print('ALL_6_DSE_V2_IMPORTED_OK')",
+        "dse_v2.secret_guard, dse_v2.advisor_bridge, dse_v2.sprout_agent, "
+        "dse_v2.sprout_v4_oracle, dse_v2.flywheel_telemetry, dse_v2.council_ask; "
+        "print('ALL_9_DSE_V2_IMPORTED_OK')",
     ]
     proc = subprocess.run(imp_cmd, cwd=str(ROOT), capture_output=True, text=True)
-    if proc.returncode != 0 or "ALL_6_DSE_V2_IMPORTED_OK" not in proc.stdout:
+    if proc.returncode != 0 or "ALL_9_DSE_V2_IMPORTED_OK" not in proc.stdout:
         errors.append(f"Clean-room dse_v2 import failed: {proc.stderr or proc.stdout}")
 
     # 4. Verify all local Markdown links resolve
@@ -84,7 +86,7 @@ def main() -> int:
             print(" -", e)
         return 1
 
-    print("PASS: All Python files compiled, all 6 dse_v2 modules imported standalone, all Markdown links resolved, 0 bytecode, 0 forbidden patterns, 0 weights.")
+    print("PASS: All Python files compiled, all 9 dse_v2 modules imported standalone, all Markdown links resolved, 0 bytecode, 0 forbidden patterns, 0 weights.")
     return 0
 
 

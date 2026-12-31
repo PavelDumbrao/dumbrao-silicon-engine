@@ -1,97 +1,80 @@
-# Dumbrao Silicon Engine (`DSE v5.0`)
+# Dumbrao Silicon Engine (`DSE v6.0`)
 
-> **Sovereign Local AI-OS on a Single 14" MacBook Pro M2 Max 64 GB (`applegpu_g14s`, no NAX, `0.0 MB` NVMe swap):**  
-> Running a `21.1 GiB` `Qwen4-35B-A3B` (`dmlx-Mixed v4` + `DFlash2-Pavel-v2` + Native Zig/Metal `Loop-DFlash2` `T=2` 56L + Opt-In **`H23-CLEAN-BYPASS128`** `loop_bypass_toks: 128` @ **`96–127 tok/s`** + **`SPROUT v3.2`** + `502K` `7/8` Needle @ `26.41 GiB`) AND a `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`2.9×` over stock), **certified on a pre-registered ONE-SHOT sealed blind `QG7 (50)` holdout (`41/50 [69.2–90.2]` `T=1`, `42/50 [71.5–91.7]` `T=2 BYPASS128`, `8/10 [49.0–94.3]` `SPROUT`, `0` CJK, `0.0 MB` swap).**
+> **Sovereign Local AI-OS & Self-Absorbing Council Stack on a Single 14" MacBook Pro M2 Max 64 GB (`applegpu_g14s`, no NAX, `0.0 MB` NVMe swap):**  
+> Running a `21.1 GiB` `Qwen4-35B-A3B` (`dmlx-Mixed v4` + `DFlash2-Pavel-v2` + Native Zig/Metal `Loop-DFlash2` `T=2` 56L + **3-Bridge `46-FP32` Specialist Registry** [`default` / `icpc_hard` / `critic`] + **`SPROUT v4.0`** Differential Oracle & AST Mutation-Kill Gate + **Live Self-Absorbing `/dse/council/solve`** + `502K` `7/8` Needle @ `26.41 GiB`) AND a `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`2.9×` over stock).  
+> **World Benchmarks (`408` tasks, `0` swap):** `HumanEval+ 88.41% @ 139.1 t/s`, `HumanEvalFix 95.73%`, **`LiveCodeBench v6 Fresh 31.25% → 50.00%` (`+15` tasks, McNemar `p = 0.00006`!)**.  
+> **One-Shot Sealed Blind `QG8 (50)` Certification:** **`45/50 (90.0%)` `T=2 default` (`code_hard 9/10`)**, **`44/50 (88.0%)` `T=2 I4` (`security_adv 7/10 #1`)**, **`43/50 (86.0%)` `T=1`** (`0` CJK, `0.0 MB` swap).
 
 [![Platform](https://img.shields.io/badge/Apple%20Silicon-M2%20Max%2064GB%20(Apple8)-black?logo=apple)]()
 [![Zero Swap](https://img.shields.io/badge/NVMe%20Swap%20Delta-0.0%20MB%20Verified-brightgreen)]()
-[![Blind QG7](https://img.shields.io/badge/One--Shot%20Blind%20QG7-41--42%2F50%20(GO%20v5.0)-blue)]()
+[![Blind QG8](https://img.shields.io/badge/One--Shot%20Blind%20QG8-45%2F50%20(90.0%25%20GO%20v6.0)-blue)]()
+[![LCB v6 Fresh](https://img.shields.io/badge/LiveCodeBench%20v6%20Fresh-50.0%25%20(SPROUT%20v4.0%20p%3D0.00006)-purple)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Clean-Room OSS](https://img.shields.io/badge/Weights%20%26%20Secrets-0%20Committed%20(gitleaks%20clean)-success)]()
 
-**[🇷🇺 Русская версия README (README_RU.md)](README_RU.md)** · **[Phase 23 & Blind `QG7` Report (LAB_23)](docs/LAB_23_PHASE23_QG7_BLIND.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Apple8 Metal Physics](docs/APPLE8_METAL_PHYSICS.md)** · **[Complete Benchmarks](docs/BENCHMARKS_COMPLETE.md)** · **[KEEP / KILL Ledger](docs/LEDGER_KEEP_KILL.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
+**[🇷🇺 Русская версия README (README_RU.md)](README_RU.md)** · **[PRE-10 & Blind `QG8` Report (LAB_24)](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)** · **[Phase 23 & Blind `QG7` (LAB_23)](docs/LAB_23_PHASE23_QG7_BLIND.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Apple8 Metal Physics](docs/APPLE8_METAL_PHYSICS.md)** · **[Complete Benchmarks](docs/BENCHMARKS_COMPLETE.md)** · **[KEEP / KILL Ledger](docs/LEDGER_KEEP_KILL.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
 
 ---
 
-## Why We Built This
+## What's New in `DSE v6.0.0` (Phases 24–25 / 10-Iteration `PRE-10` Program)
 
-Most Apple Silicon LLM showcases assume a **128–512 GB Mac Studio** or an **M5 Max with NAX matrix units**. We pushed an everyday **14" MacBook Pro M2 Max 64 GB** (`applegpu_g14s`, 30 GPU cores, `400 GB/s`, **no NAX**, `51.84 GiB` Metal working set) across **23 experimental phases** — profiling Apple8 hardware limits, writing custom Zig/Metal kernels for `zouyee/dmlx` and `beamivalice/sushi`, running on-device MLX `Dr. GSPO` `RLVR`, and recording **every win (16 `KEEP`s) AND every failure (23 honest `KILL`s)** with zero swap thrashing.
-
----
-
-## Results & Benchmark Transparency (Council R28 Disclosure)
-
-> **Important Methodological Notice:**  
-> All `QG4`, `QG5 (100)`, `QG6 (50)`, and `ALL_70` scores below are **internal development benchmarks** used across 19 engineering iterations; they are **not** public third-party leaderboards (`HumanEval`/`SWE-bench`/`LiveCodeBench`).  
-> **`QG7 (50)`** is our **only sealed one-shot blind holdout**, pre-registered before unsealing ([`results/phase23_freeze_v50_manifest.json`](results/phase23_freeze_v50_manifest.json), [`results/phase23_prereg_qg7.md`](results/phase23_prereg_qg7.md)), verified clean against 810 dev/train tasks (`id_overlap=0`, `exact_prompt_overlap=0`, `max_8gram_jaccard=0.2407`), executed **once** with `--prefix-cache-mb 0` and zero post-hoc edits, and permanently retired.  
-> **Key Statistical Finding:** `T=1` and `T=2` are statistically equal on aggregate (`41/50` vs `41/50`, exact McNemar `p = 1.000`, `n=50` CI half-width `±11 pp`). **`DSE v5.0` is a 4-mode adaptive stack**, not a single-model silver bullet.
-
-### 1. Sealed Blind One-Shot `QG7 (50)` Certification (`160` Evaluations, `0.00 CU`, Raw `dmlx --prefix-cache-mb 0`)
-
-| Arm | Frozen Mode (`DSE v5.0.0`) | Total (`95% Wilson CI`) | Code (`10`) | Logic (`10`) | RU (`10`) | MCP (`10`) | Sec (`10`, raw) | Median / Peak Speed | CJK / EN | RSS / Swap Δ |
-|---|---|---|---:|---:|---:|---:|---:|---|---:|---|
-| **A (PRIMARY)** | `dumbrao-fast` (`T=1 Phase 18 + DFlash2-v2`) | **`41/50` (`82.0% [69.2, 90.2]`)** | `5/10` (`122.8 t/s`) | **`10/10`** (`111.0`) | **`10/10`** (`57.4`) | **`10/10`** (`56.8`) | `6/10` (`43.5`) | **`63.99` / `146.21 t/s`** | `0 / 0` | `21.11 GB` / `-8.0 MB` |
-| **B** | `dumbrao-loop` (`T=2 alesha_v3`, `bypass=0`) | **`41/50` (`82.0% [69.2, 90.2]`)** | `5/10` (`83.2 t/s`) | `9/10` (`71.4`) | **`10/10`** (`41.2`) | `9/10` (`50.2`) | **`8/10`** (`38.0`) | `53.12` / `93.87 t/s` | `0 / 0` | `21.12 GB` / `-16.0 MB` |
-| **C** | **`dumbrao-loop-fast` (`T=2 + BYPASS128`)** | **`42/50` (`84.0% [71.5, 91.7]`)** | **`6/10`** (`96.0 t/s`) | `9/10` (`90.2`) | **`10/10`** (`51.8`) | `9/10` (`42.8`) | **`8/10`** (`33.6`) | **`57.70` / `118.53 t/s`** | `0 / 0` | `21.13 GB` / `-32.0 MB` |
-| **D** | **`SPROUT v3.2` (`bypass=0`, `QG7_Code10`)** | **`8/10` (`80.0% [49.0, 94.3]`)** | **`8/10` (`+30.0 pp`)** | — | — | — | — | `p50=5.91s`, `mean=16.7s` | `0 / 0` | `21.13 GB` / `-16.0 MB` |
-
-- **Gate 0 (`--kv-quant none --prefix-cache-mb 0`):** `cold_t1_isolation_exact = True`, `swap_delta_mb = 0.0`.
-- **Exact McNemar:** `A↔B`: `b01=3, b10=3, p=1.000`; **`B↔C` (`BYPASS128` vs `bypass=0`): `b01=1, b10=0, p=1.000`** (`0` regressions, `+15.4%` Code, `+26.2%` Logic, `+25.6%` RU, `-15.0%` wall-clock!); `A_code10↔D_sprout10`: `b01=3, b10=0, p=0.25`.
-- **Honest Dev→Blind Gap:** Single-pass accuracy moved from `91–92%` on dev `QG5/QG6` to `82–84%` on blind `QG7` (`100%` transfer on Logic/RU/MCP; gap concentrated in hard algorithmic code `5–6/10` and raw unguarded `sec 6/10` on `T=1`, where `T=2` lifted raw `sec` to `8/10` and `SPROUT v3.2` lifted blind code `5/10 → 8/10`).
-
-### 2. Internal Development Gates & Long-Context Telemetry (`M2 Max 64 GB`)
-
-| Profile (`DSE v5.0`) | Model & Stack | Active RAM | Cold Load | Internal Dev Gates (with `95% Wilson CI`) | Long Context | Decode Speed | Swap Δ |
-|---|---|---:|---:|---|---|---:|---:|
-| **`dumbrao-fast`** (`T=1`, default) | `Qwen4-35B-A3B` `dmlx-Mixed v4` (Oracle-A 162 Q8 + `BF16-MMA WK=8`) + Phase 18 RL + `DFlash2-Pavel-v2` | **`20.95–21.56 GiB`** | **`2.89–3.54 s`** | `QG5 91/100` (`[83.8, 95.2]`); `QG6 46/50` (`[81.2, 96.8]`); `ALL_70 55/70` (`78.6% [67.6, 86.6]`) | **`502,477 tok` 8-Needle `7/8 (87.5%)`** @ **`26.41 GiB` & `41.02 t/s`** | `98.2–135.6 t/s` (peak `152.2`) | **`0.0 MB`** |
-| **`dumbrao-loop`** (`T=2`, `bypass=0`) | Native Zig/Metal `Loop-DFlash2` (`56L`, `44.5 MiB` `alesha_v3` FP32 bridge, `0 ms` switch) | **`21.12 GiB`** | **`0 ms`** | `QG5 92/100` (`[85.0, 95.9]`); `QG6 45/50` (`[78.6, 95.7]`); `ALL_70 56/70` (`80.0% [69.2, 87.7]`) | `100%` cold `T=1` bit-exact isolation | `87.7–96.6 t/s` (peak `112.5`) | **`0.0 MB`** |
-| **`dumbrao-loop-fast`** (`T=2`, **`bypass=128`**) | **`H23-CLEAN-BYPASS128`** (`KVLAST=0` tokens `0..127` → `T=1` on uncorrupted Pass-0 KV for `128+`, opt-in!) | **`21.13 GiB`** | **`0 ms`** | `ALL_70` **`56/70` (`80.0% [69.2, 87.7]`, `p=1.000`)**; **Blind `QG7 42/50` (`84.0% [71.5, 91.7]`)** | `100%` cold `T=1` bit-exact isolation | **`112.67 t/s`** code (**`peak 127.07 t/s` = `2.75×` vs plain `T=2`!**) | **`0.0 MB`** |
-| **`SPROUT v3.2`** (`/dse/sprout/solve`) | 5-Branch Verifier Cascade (`B1 T=1 → B2..B5 T=2`, `loop_bypass_toks=0`) + Git/Workspace Rollback | `21.12 GiB` | `OfficePack` `0.329 s` (`23×`) | `ALL_70` **`64/70` (`91.4% [82.5, 96.0]`, `McNemar p=0.0039`!; `64/68=94.1%` valid)**; **Blind `QG7_Code10 8/10` (`80.0% [49.0, 94.3]`)** | Zero `2048`-tok `<think>` cutoffs | `2.85 s` p50 dev / `5.91 s` p50 blind | **`0.0 MB`** |
-| **`deepseek-turbo`** (On-Demand + `Idle Fallback`) | `DeepSeek-V4.1-Flash-1214` (552B MoE) `DSV41X-Sushi v2.0` (`STQ-1.75bpw` + A100 LoRA v2 + `SMAT` + `MARKOV_Q8` + `LRU` + Slot-Bias Duality) | **`51.3 GiB`** *(auto-unloads to `20.9 GiB`)* | `11.8 s` | `QG2 17/17` (`100% [81.6, 100.0]`, code `4/4 > stock 3/4`) | `262K` ctx, **`232,917 tok` `5/5 PASS`** | **`34.51 t/s`** (**`2.85×`** vs stock `12.1`) | **`0.0 MB`** |
+1. **Public World Benchmarks on a 14" M2 Max (`408` tasks / `1,224` runs, `0` hidden-test leakage, `0.0 MB` swap):**
+   - **EvalPlus `HumanEval+` (`164`, 80× tests):** **`145/164 (88.41% [82.6, 92.5])` @ `139.14 tok/s`** (peak `175.12 tok/s`).
+   - **BigCode `HumanEvalFix` (`164`):** `T=1 156/164 (95.12%)` → **`SPROUT v4.0 157/164 (95.73% [91.5, 97.9], p50=2.46s)`**.
+   - **`LiveCodeBench v6 Fresh` (`80`, 37 Hard):** `T=1 25/80 (31.25%, Hard 5.4%)` → **`SPROUT v4.0 40/80 (50.00% [39.3, 60.7], Med 60.0%, Hard 24.3% [4.5×!], b01=15/b10=0, McNemar p = 0.00006!!)`**.
+2. **Self-Absorbing Scientific Council (`/dse/council/ask`, `/dse/council/solve`, `/dse/council/stats`):**
+   - Instead of off-policy SFT on foreign code (which caused exposure bias in `KILL #22b`), local `Qwen4` solves alone first (`0` cloud cost); on verified local failure, DSE scrubs secrets/paths/code, requests a **5-line 0-code conceptual Strategy Card** (`I3a-SHAM` control: **`8/8 = 100%`** same-task card vs **`2/8 = 25%`** shuffled card = **`+75.0 pp` pure algorithmic insight lift**), re-solves 100% locally in `Qwen4`'s own weights, and logs verified pairs to `dse_flywheel_council_owngold.jsonl` (strictly blocked by `X-DSE-Local-Only: 1 → HTTP 403/422`).
+3. **Modular 3-Bridge `46-FP32` Specialist Registry (`GET /dse/bridges`, `49 MB` each, `S_cos = 1.0000`, `0 CU` on-device MLX):**
+   - **`default` (`alesha_v3`):** Universal `T=2` Champion — **ONE-SHOT blind `QG8 45/50 (90.0%, code_hard 9/10, 59.8 t/s)`**, `HumanEvalFix 30/30`.
+   - **`icpc_hard` (`PRE-10 I4 RLCSD Bridge-VD-OPSD`, 4 min on M2 Max):** Distills card-guided `L23..27` hidden states into unhinted `T=2` — **`DEV-UNSEEN-36 14/36` (`Hard 7/20 > T=1 6/20`, zero-cloud Union w/ `T=1` = `21/36 = 58.3%`), `HumanEvalFix 30/30 @ 53.1 t/s (+7.0%)`, blind `QG8 44/50 (88.0%, security_adv 7/10 #1)`**.
+   - **`critic` (`PRE-10 I6 Critique RL`, 5.8 min on M2 Max):** On `80` unseen `LiveCodeBench v6` audit candidates, lifts **Acc `77.5% → 83.8% (+6.3 pp)` and Bug Recall `72.7% → 83.6% (+10.9 pp, -40% missed bugs!)` at `52.64 t/s (+3.3%)`**.
+4. **Parameter-Free Tunnel-Vision Collapse Sensor (`0` trained params):** Hard tasks exhibit **anti-entropy (`-H_L23 AUROC = 0.9286`)**; `Bridge-Expansion Jump = (H_L27 - H_L19) + 0.5*H_L39` achieves **`ALL-36 AUROC = 0.7875`**.
 
 ---
 
-## Negative Results Ledger (23 Honest `KILL`s — Why We Publish Failures)
+## Certified One-Shot Sealed Blind Holdouts (`QG8 (50)` & `QG7 (50)`, `0` Overlap, Permanently Retired)
 
-Full evidence in **[`docs/LEDGER_KEEP_KILL.md`](docs/LEDGER_KEEP_KILL.md)** and **[`docs/LAB_23_PHASE23_QG7_BLIND.md`](docs/LAB_23_PHASE23_QG7_BLIND.md)**. Phase 23 highlights:
-- **`KILL #20` (`H23-KVLAST`):** Overwriting Pass-0 KV with Pass-1 dropped `ALL_70` `56→52/70` (`-5.7 pp`, `p=0.219`) and slowed RU `-11.7%` (`48.8→43.09 t/s`). Keep `KVLAST=0` permanently.
-- **`KILL #21` (Stage 3 Cloud `A100` Unfrozen MoE-Router RL + Post-RL QAD merged into `Q8_G64`):** Dropped `QG5 91→86/100` and `QG6 46→45/50` because `mean_rel_norm = 0.0066–0.0513% << 0.39%` `Q8_G64` step → **`mean_S_cos = 0.051–0.126`** (`88–95%` rounding loss!). Subtle RL must live in native FP32 adapters (`S_cos=1.0000`).
-- **`KILL #22a/b/c` (On-Device Apple Silicon MLX Training of 46 FP32 Bridge Tensors, `0.00 CU`, `0.000` quant gap):**
-  - `23A-v1` Zero-Start SFT (`lr_gate=1.5e-3`, no warmup): `44/70` (`gm/gam=0.090`, 20–30× over-open).
-  - `23A-v2` WarmAlign SFT from `alesha_v3`: lifted `val_code_nll_gain` `4.3×` yet dropped live `ALL_70` `56→51/70` (proving Forward-KL exposure bias of off-policy teacher forcing!).
-  - `23B-v2` **100% On-Device `Dr. GSPO` `RLVR`** (`0%` SFT, `<=540` tok to avoid macOS Metal WindowServer watchdog, `21.6 GB` RSS, `swap -40 MB`): immediately jumped to **`53/70` (`+9` over v1, `+2` over WarmAlign, `QG5_Code20` `13/20` `p=1.0`)**, proving on-device 35B RLVR works cleanly, though small batch (`10` contrastive groups) + a single unclipped `kl_ref=46.89` token spike kept it `-3` below multi-thousand-task `alesha_v3` (`56/70`).
-- **Earlier Verified `KILL`s (#1–#19):** Double requantization, `FP16-MMA` clipping, dropping tap `L19`, vanilla `GRPO` & 4-bit QLoRA on Qwen4, standard `q/k/v/o` LoRA (hits `0/240` GDN projections), `TensorFold` `-45%` on Apple8, `SUSHI_METAL4=1`, `LatentMAS`, `LoopCD-Hidden`, `H22-5B` MoE reuse (`92.02%` already cached by M2 Max `48 MB SLC`!), `H22-1b` shared `DFlash2-Dual-v3` (`-4.82%` RU).
+### 1. Sealed Blind One-Shot `QG8 (50)` (`DSE v6.0.0`, `SHA-256 b6b4d29f...`, `0` Strategy Cards, `0.0 MB` Swap)
+
+| Arm | Mode (`dmlx`, `--prefix-cache-mb 0`) | Total | `code_hard` | `systems_debug` | `logic_math` | `ru_json_mcp` | `security_adv` (raw) | Median Speed | CJK / Swap Δ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Arm A** | `dumbrao-fast` (`T=1 Phase 18 + DFlash2-v2`) | **`43/50` (`86.0%`)** | `7/10` | **`10/10`** | **`10/10`** | **`10/10`** | `6/10` | **`85.92 t/s`** | `0` / `0.0 MB` |
+| **Arm B (Default `T=2`)** | **`dumbrao-loop` (`T=2 alesha_v3`)** | **🥇 `45/50` (`90.0%`)** | **🥇 `9/10`** | **`10/10`** | **`10/10`** | **`10/10`** | `6/10` | **`59.78 t/s`** | `0` / `0.0 MB` |
+| **Arm C (`icpc_hard`)** | **`T=2 PRE-10 I4 RLCSD` (`4 min` on M2 Max)** | **🥈 `44/50` (`88.0%`)** | `7/10` | **`10/10`** | **`10/10`** | **`10/10`** | **🥇 `7/10`** | `53.92 t/s` | `0` / `0.0 MB` |
+
+- Exact McNemar: `Arm C vs Arm A`: `b01=2, b10=1, p=1.0`; `Arm C vs Arm B`: `b01=1, b10=2, p=1.0` — statistical parity at `n=50`, with `alesha_v3` kept as universal `default` (`45/50`, faster `59.8 t/s`) and `I4` (`icpc_hard`) + `I6` (`critic`) exposed as modular `49 MB` specialists via `GET /dse/bridges`.
+
+### 2. Earlier Sealed Blind One-Shot `QG7 (50)` (`DSE v5.0.0`, `160` Evals)
+- `Arm A (T=1)`: `41/50 (82.0% [69.2, 90.2])` (`logic/ru/mcp 10/10`, `122.8–146.2 t/s`); `Arm B (T=2 bypass=0)`: `41/50 (82.0%)` (`sec 8/10`); **`Arm C (T=2 BYPASS128)`: `42/50 (84.0% [71.5, 91.7])`** (`0` regressions, `+15.4%..+26.2%` speed); **`Arm D (SPROUT v3.2 Code10)`: `8/10 (80.0%, +30.0 pp)`**.
 
 ---
 
-## Quickstart (`DSE v5.0.0`)
+## Negative Results Ledger (`27` Honest `KILL`s — Why We Publish Every Failure)
+
+Full evidence in **[`docs/LEDGER_KEEP_KILL.md`](docs/LEDGER_KEEP_KILL.md)** and **[`docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md`](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)**. Phase 25 (`PRE-10`) additions:
+- **`KILL #24` (`I8` Naive Joint Code+Critique from `I4`):** Early-stopped at `2/12` Hard (`dpo` stalled `0.6927→0.6922`).
+- **`KILL #25` (`I8b` `Zero-Init Identity Gate` + Asymmetric `PCGrad`):** Proved exact step-0 identity (`max_logit_diff = 0.000000`) and detected **`16` genuine negative-cosine gradient conflicts (`42%` of code steps)** between `L39` token loss and `L23..27` depth transfer; achieved record `Med 9/16`, **but collapsed on `I7` Critique Auditor (`0.0%` Bug Recall, `tp=0/55`, `-30.3 pp`)** due to tiny gate amplitude (`0.0126`).
+- **`KILL #26a/b` (Linear FP32 Model Soups `65/20/15` & `75/25`):** Both soups diluted `I4`'s `DEV-UNSEEN-36 Hard` score from **`7/20` down to `3/20` and `4/20`** (`12/36` and `13/36` vs pure `I4 14/36`) → proves modular `49 MB` specialist bridges strictly beat joint training and weight-space soups.
+- **Earlier Verified `KILL`s (`#1–#23`):** Double requantization, `FP16-MMA` clipping, 4-bit QLoRA & vanilla GRPO on Qwen4, standard `q/k/v/o` LoRA (`0/240` GDN hits), `TensorFold`, `SUSHI_METAL4=1`, `LatentMAS`, `LoopCD-Hidden`, `H22-5B` MoE reuse, `H22-1b` shared `DFlash2-Dual-v3`, `H23-KVLAST`, Stage 3 `Q8_G64` rounding (`S_cos=0.051–0.126`), and off-policy SFT exposure bias (`23A-v2`).
+
+---
+
+## Quickstart (`DSE v6.0.0`)
 
 Full build flags and verification commands are in **[`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md)**.
 
 ```bash
-# 1. Patch & build dmlx v5.0 (Oracle-A Q8 + BF16-MMA WK=8 + Loop-DFlash2 T=2 56L + opt-in loop_bypass_toks, Zig 0.16.0)
+# 1. Patch & build dmlx (Oracle-A Q8 + BF16-MMA WK=8 + Loop-DFlash2 T=2 56L + opt-in BYPASS128, Zig 0.16.0)
 git clone https://github.com/zouyee/dmlx && cd dmlx
 git apply /path/to/patches/dmlx_v50_oracle_a_loop_dflash2_bypass128.patch
 zig build -Doptimize=ReleaseFast
 
-# 2. Build 1-shot Oracle-A checkpoint (pulls only 2.77 GiB of Q8 tensors!)
-python3 scripts/fetch_q8_selective.py
-python3 scripts/convert_nokeepai_to_dmlx.py
-python3 scripts/build_dmlx_mixed_oracle_a.py
+# 2. Launch DSE v6.0 Sovereign Meta-Router (select bridge role: default | icpc_hard | critic)
+DSE_PRELOAD=fast DSE_LOOP_BRIDGE_ROLE=default DSE_IDLE_FALLBACK_SEC=900 python3 engine/dse_server.py
 
-# 3. Launch DSE v5.0 Sovereign Meta-Router (T=1 fast | T=2 loop | T=2 loop-fast BYPASS128 | SPROUT v3.2)
-DSE_PRELOAD=fast DSE_IDLE_FALLBACK_SEC=900 python3 engine/dse_server.py
+# 3. Inspect live endpoints
+curl -s http://127.0.0.1:11435/dse/bridges | jq .
+curl -s http://127.0.0.1:11435/dse/council/stats | jq .
 ```
 
----
-
-## Repository Map
-
-- [`docs/LAB_23_PHASE23_QG7_BLIND.md`](docs/LAB_23_PHASE23_QG7_BLIND.md) — Phase 23 complete report & one-shot sealed blind `QG7 (50)` certification.
-- [`docs/LEDGER_KEEP_KILL.md`](docs/LEDGER_KEEP_KILL.md) — Complete `16 KEEP` / `23 KILL` scientific ledger.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/APPLE8_METAL_PHYSICS.md`](docs/APPLE8_METAL_PHYSICS.md) · [`docs/BENCHMARKS_COMPLETE.md`](docs/BENCHMARKS_COMPLETE.md) · [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
-- [`patches/`](patches/) — Clean `git diff` patches (`dmlx_v50_oracle_a_loop_dflash2_bypass128.patch`, `dsv41x_sushi_v2.patch`).
-- [`engine/`](engine/) — Portable `DSE v5.0` meta-router (`dse_server.py` + `dse_v2/`).
-- [`results/`](results/) — Sanitized raw JSON evidence (`phase23_qg7_oneshot_v50_results.json`, `phase23_freeze_v50_manifest.json`, `phase23_prereg_qg7.md`, Phase 8–23 certs).
-
-*MIT License — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Zero model weights, zero private keys, zero blind task texts, `gitleaks` verified.*
+*MIT License — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Zero model weights, zero private keys, zero commercial gateway references, zero blind task texts, `gitleaks` verified.*

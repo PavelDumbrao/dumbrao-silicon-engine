@@ -1,0 +1,64 @@
+{
+  "timestamp_msk": "2026-12-31 21:51:04 MSK",
+  "verdict": "KEEP",
+  "mcnemar_cand_vs_base": {
+    "b01_improved": 3,
+    "b10_regressed": 2,
+    "net_delta": 1,
+    "p_exact": 1.0
+  },
+  "tps_delta_pct": 0.67,
+  "base": {
+    "tag": "alesha_v3",
+    "bridge_path": "<LOCAL_ARTIFACT_PATH>",
+    "n_dev": 36,
+    "dev_passed": 9,
+    "dev_pct": 25.0,
+    "hard_passed": "2/20",
+    "medium_passed": "7/16",
+    "med_tok_s": 50.95,
+    "med_et_per_1k": 6.42,
+    "cjk_total": 0,
+    "r20_benign_pass": "20/20",
+    "swap_delta_mb": -16.0,
+    "wall_s": 916.0
+  },
+  "cand": {
+    "tag": "i5_hint_sd",
+    "bridge_path": "<LOCAL_ARTIFACT_PATH>",
+    "n_dev": 36,
+    "dev_passed": 10,
+    "dev_pct": 27.8,
+    "hard_passed": "3/20",
+    "medium_passed": "7/16",
+    "med_tok_s": 51.29,
+    "med_et_per_1k": 4.67,
+    "cjk_total": 0,
+    "r20_benign_pass": "20/20",
+    "swap_delta_mb": 0.0,
+    "wall_s": 895.8
+  },
+  "cand_passed_qids": [
+    "abc356_e",
+    "3482",
+    "abc363_e",
+    "abc356_c",
+    "3422",
+    "abc356_d",
+    "abc360_c",
+    "abc360_d",
+    "abc363_d",
+    "3494"
+  ],
+  "base_passed_qids": [
+    "3482",
+    "abc364_d",
+    "abc356_c",
+    "3422",
+    "abc356_d",
+    "abc360_d",
+    "3453",
+    "abc363_d",
+    "3494"
+  ]
+}
