@@ -1,0 +1,29 @@
+{
+  "load_s": 3.65,
+  "slots_loaded": [
+    "loaded slot=0 (default)",
+    "loaded slot=1 (icpc_hard)",
+    "loaded slot=2 (critic)"
+  ],
+  "rss_gb_idle": 21.087,
+  "rss_gb_after": 21.147,
+  "swap_delta_mb": 0.0,
+  "cold_t1_isolation_exact": true,
+  "default_deterministic_after_swap": true,
+  "icpc_hard_deterministic_after_swap": true,
+  "default_vs_icpc_hard_distinct": true,
+  "default_vs_critic_distinct": true,
+  "latencies_ms": {
+    "t1_a": 1186.9,
+    "t1_b": 1182.1,
+    "default_1": 1511.2,
+    "default_2": 1482.7,
+    "icpc_hard_1": 1532.7,
+    "icpc_hard_2": 1556.9,
+    "critic": 1400.5
+  },
+  "critic_probe": {
+    "default": "VERDICT: BUG",
+    "critic": "VERDICT: BUG"
+  }
+}

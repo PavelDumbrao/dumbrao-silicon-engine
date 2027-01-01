@@ -57,6 +57,7 @@ try:
     from dse_v2 import sprout_v4_oracle as _sprout_v4
     from dse_v2 import flywheel_telemetry as _flywheel
     from dse_v2 import council_ask as _council_ask
+    from dse_v2 import autopilot as _autopilot
 except Exception:
     _office_pack = None
     _engram = None
@@ -67,6 +68,7 @@ except Exception:
     _sprout_v4 = None
     _flywheel = None
     _council_ask = None
+    _autopilot = None
 
 QWEN4_MODEL_KEY = "Qwen4-35B-A3B-Unbound-Mixed48-ple3b-mtpRU"
 DFLASH2_PAVEL_V1_DIR = str(HOME / "01-AI-Office" / "Models" / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v1")
@@ -102,7 +104,12 @@ QWEN4_LOOP_BRIDGE_FILE = (
     if Path(_active_bridge_entry["file"]).exists()
     else _active_bridge_entry["fallback"]
 )
-DSE_VERSION = "dumbrao-silicon-engine-v6.0"
+DSE_VERSION = "dumbrao-silicon-engine-v6.1"
+QWEN4_LOOP_BRIDGES_SPEC = ",".join(
+    f"{role}:{entry['file']}"
+    for role, entry in QWEN4_LOOP_BRIDGE_REGISTRY.items()
+    if Path(entry["file"]).exists()
+)
 DSE_DMLX_MAX_KV_SIZE = os.environ.get("DSE_DMLX_MAX_KV_SIZE", "524288")
 HEAVY_PROFILES = ("deepseek", "deepseek-forge", "deepseek-turbo", "sushi", "giant")
 
@@ -348,6 +355,7 @@ PROFILES: dict[str, dict[str, Any]] = {
             "dumbrao-fast", "dumbrao-dmlx", "dumbrao-dmlx-mixed", "dumbrao-pavel", "pavel", "dumbrao-turbo",
             "dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop",
             "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128",
+            "dumbrao-loop-hard", "dumbrao-icpc", "dumbrao-critic", "dumbrao-loop-critic",
             "qwen4-35b-uncensored", "qwen4-dmlx", "qwen4-35b-a3b-unbound-dmlx-mixed",
             "claude-haiku-4-5", "claude-3-5-haiku-latest", "haiku",
         ],
@@ -356,6 +364,7 @@ PROFILES: dict[str, dict[str, Any]] = {
         "uncensored": True,
         "env": {
             "DMLX_QWEN4_DFLASH2_DIR": DFLASH2_PAVEL_DIR,
+            **({"DMLX_QWEN4_LOOP_BRIDGES": QWEN4_LOOP_BRIDGES_SPEC} if QWEN4_LOOP_BRIDGES_SPEC else {}),
             **({"DMLX_QWEN4_LOOP_BRIDGE": QWEN4_LOOP_BRIDGE_FILE} if Path(QWEN4_LOOP_BRIDGE_FILE).exists() else {}),
             "DMLX_PREFIX_L2_DIR": os.environ.get(
                 "DSE_DMLX_PREFIX_L2_DIR",
@@ -1427,23 +1436,38 @@ def _execute_oai_request_inner(
     if profile == "fast":
         hdr_lp = _hdr(req_headers, "X-DSE-Loop-Passes").strip()
         hdr_bp = _hdr(req_headers, "X-DSE-Loop-Bypass-Toks").strip()
+        hdr_br = _hdr(req_headers, "X-DSE-Loop-Bridge").strip().lower()
         if "loop_passes" not in fwd:
             if hdr_lp.isdigit():
                 fwd["loop_passes"] = int(hdr_lp)
-            elif req_model_low in ("dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop", "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
+            elif req_model_low in (
+                "dumbrao-loop", "dmlx-loop", "fast-loop", "qwen4-loop",
+                "dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128",
+                "dumbrao-loop-hard", "dumbrao-icpc", "dumbrao-critic", "dumbrao-loop-critic",
+            ):
                 fwd["loop_passes"] = 2
         if "loop_bypass_toks" not in fwd:
             if hdr_bp.isdigit():
                 fwd["loop_bypass_toks"] = int(hdr_bp)
             elif req_model_low in ("dumbrao-loop-fast", "dmlx-loop-fast", "fast-loop-128"):
                 fwd["loop_bypass_toks"] = 128
+        if "loop_bridge" not in fwd:
+            if hdr_br:
+                fwd["loop_bridge"] = hdr_br
+            elif req_model_low in ("dumbrao-loop-hard", "dumbrao-icpc"):
+                fwd["loop_bridge"] = "icpc_hard"
+            elif req_model_low in ("dumbrao-critic", "dumbrao-loop-critic"):
+                fwd["loop_bridge"] = "critic"
         if "loop_passes" in fwd:
             dse2_extra["X-DSE-Loop-Passes"] = str(fwd["loop_passes"])
         if "loop_bypass_toks" in fwd:
             dse2_extra["X-DSE-Loop-Bypass-Toks"] = str(fwd["loop_bypass_toks"])
+        if "loop_bridge" in fwd:
+            dse2_extra["X-DSE-Loop-Bridge"] = str(fwd["loop_bridge"])
     else:
         fwd.pop("loop_passes", None)
         fwd.pop("loop_bypass_toks", None)
+        fwd.pop("loop_bridge", None)
     fwd["model"] = cfg["backend_model"]
 
     # Auto reasoning_effort + max_tokens>=3072 guard for DeepSeek-V4.1 (LAB_13: 2048 truncated complex Python)
@@ -1760,8 +1784,14 @@ class DSEHandler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "engine": DSE_VERSION,
+                "hot_swap_0ms": bool(QWEN4_LOOP_BRIDGES_SPEC),
                 "active_role": DSE_LOOP_BRIDGE_ROLE,
                 "active_file": Path(QWEN4_LOOP_BRIDGE_FILE).name,
+                "aliases": {
+                    "default": ["dumbrao-loop"],
+                    "icpc_hard": ["dumbrao-loop-hard", "dumbrao-icpc"],
+                    "critic": ["dumbrao-critic", "dumbrao-loop-critic"],
+                },
                 "bridges": {
                     k: {
                         "file": Path(v["file"]).name,
@@ -1771,6 +1801,12 @@ class DSEHandler(BaseHTTPRequestHandler):
                     for k, v in QWEN4_LOOP_BRIDGE_REGISTRY.items()
                 },
             })
+            return
+        if path == "/dse/autopilot/status":
+            if _autopilot is None:
+                self._send_json(503, {"ok": False, "error": "autopilot unavailable"})
+                return
+            self._send_json(200, _autopilot.get_autopilot_status())
             return
         if path == "/dse/metrics":
             rows = []

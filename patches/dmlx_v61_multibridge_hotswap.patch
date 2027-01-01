@@ -1,0 +1,3157 @@
+diff --git a/src/engine/engine_loop.zig b/src/engine/engine_loop.zig
+index 13b5ec7..65b3903 100644
+--- a/src/engine/engine_loop.zig
++++ b/src/engine/engine_loop.zig
+@@ -460,8 +460,10 @@ pub const EngineLoop = struct {
+     ) !void {
+         const use_rep_penalty = req.repetition_penalty > 0.0 and req.repetition_penalty != 1.0;
+         const greedy = gen_config.temperature <= 0.0;
+-        const use_spec = !use_rep_penalty and greedy and self.speculative_mtp != null and nd.stepSpeculative != null;
+-        const use_spec_sampled = !use_rep_penalty and !greedy and self.speculative_mtp != null and nd.stepSpeculativeSampled != null;
++        const loop_spec_off = if (std.c.getenv("DMLX_QWEN4_LOOP_SPEC")) |v| std.mem.eql(u8, std.mem.span(v), "0") else false;
++        const allow_spec = (req.loop_passes == 1) or (req.loop_passes == 2 and !loop_spec_off);
++        const use_spec = allow_spec and !use_rep_penalty and greedy and self.speculative_mtp != null and nd.stepSpeculative != null;
++        const use_spec_sampled = allow_spec and !use_rep_penalty and !greedy and self.speculative_mtp != null and nd.stepSpeculativeSampled != null;
+         const need_logits = use_rep_penalty or (!greedy and !use_spec_sampled);
+ 
+         const owned_logits: ?[]f32 = if (need_logits and existing_logits_buf == null)
+@@ -482,10 +484,24 @@ pub const EngineLoop = struct {
+         emit_buf[0] = first_tok;
+         var emit_count: usize = 1;
+         var next_tok = first_tok;
++        const loop_bypass_toks: usize = blk_lb: {
++            if (req.loop_passes == 2) {
++                if (req.loop_bypass_toks > 0) break :blk_lb @intCast(req.loop_bypass_toks);
++                if (std.c.getenv("DMLX_QWEN4_LOOP_BYPASS_TOKS")) |raw| {
++                    if (std.fmt.parseInt(usize, std.mem.span(raw), 10)) |v| break :blk_lb v else |_| {}
++                }
++            }
++            break :blk_lb 0;
++        };
++        var bypassed_to_t1 = false;
+ 
+         while (true) {
+             if (use_rep_penalty) try rep_ctx.appendSlice(self.allocator, emit_buf[0..emit_count]);
+             if (try self.emitNativeBurst(req, emit_buf[0..emit_count], &next_tok)) return;
++            if (loop_bypass_toks > 0 and !bypassed_to_t1 and req.token_count >= loop_bypass_toks and (req.prompt_tokens.len + req.token_count) < 1800) {
++                if (nd.setLoopPasses) |slp| slp(self.model.ptr, 1) catch {};
++                bypassed_to_t1 = true;
++            }
+ 
+             if (use_spec) {
+                 emit_count = try nd.stepSpeculative.?(self.model.ptr, next_tok, &emit_buf);
+@@ -543,7 +559,7 @@ pub const EngineLoop = struct {
+                 cand.markEngineDone();
+                 continue;
+             }
+-            if ((cand.temperature <= 0.0 or allow_sampled) and cand.repetition_penalty == 1.0 and cand.vision == null and cand.guided_json_schema == null and cand.prompt_tokens.len > 0) {
++            if ((cand.temperature <= 0.0 or allow_sampled) and cand.repetition_penalty == 1.0 and cand.vision == null and cand.guided_json_schema == null and cand.loop_passes == 1 and cand.prompt_tokens.len > 0) {
+                 if (!self.canAdmitConcurrentSlotForTokens(cand.prompt_tokens.len)) {
+                     i += 1;
+                     continue;
+@@ -1009,7 +1025,15 @@ pub const EngineLoop = struct {
+         const nd = self.model.native_decode orelse return error.NativeDecodeUnavailable;
+         const use_rep_penalty = req.repetition_penalty > 0.0 and req.repetition_penalty != 1.0;
+         const greedy = gen_config.temperature <= 0.0;
+-        if (!use_rep_penalty) {
++        if (req.loop_passes > 1) {
++            if (nd.setLoopBridge) |slb| try slb(self.model.ptr, req.loop_bridge_idx);
++            const slp = nd.setLoopPasses orelse return error.LoopBridgeUnavailable;
++            try slp(self.model.ptr, req.loop_passes);
++        }
++        defer if (req.loop_passes > 1) {
++            if (nd.setLoopPasses) |slp| slp(self.model.ptr, 1) catch {};
++        };
++        if (!use_rep_penalty and req.loop_passes == 1) {
+             if (nd.batch) |batch| {
+                 if (greedy or batch.stepBatchSpeculativeSampled != null) {
+                     return self.runNativeBatchSession(req, nd, batch, already_released);
+@@ -1046,6 +1070,14 @@ pub const EngineLoop = struct {
+ 
+     fn runGuided(self: *EngineLoop, req: *RequestState) !void {
+         const nd = self.model.native_decode orelse return error.NativeDecodeUnavailable;
++        if (req.loop_passes > 1) {
++            if (nd.setLoopBridge) |slb| try slb(self.model.ptr, req.loop_bridge_idx);
++            const slp = nd.setLoopPasses orelse return error.LoopBridgeUnavailable;
++            try slp(self.model.ptr, req.loop_passes);
++        }
++        defer if (req.loop_passes > 1) {
++            if (nd.setLoopPasses) |slp| slp(self.model.ptr, 1) catch {};
++        };
+         try nd.reset(self.model.ptr);
+         const vocab = self.model.config.vocab_size;
+         const logits_buf = try self.allocator.alloc(f32, vocab);
+diff --git a/src/engine/request_state.zig b/src/engine/request_state.zig
+index 7be750e..53240f1 100644
+--- a/src/engine/request_state.zig
++++ b/src/engine/request_state.zig
+@@ -37,6 +37,12 @@ pub const RequestConfig = struct {
+     guided_frame: grammar.Frame = .plain,
+     /// Ownership transfers to RequestState on init().
+     vision: ?generation_mod.VisionData = null,
++    /// Recurrent-depth loop passes (`1` = stock bit-exact, `2` = looped core).
++    loop_passes: u8 = 1,
++    /// Optional Core-Bypass token threshold (`0` = full T=2).
++    loop_bypass_toks: u32 = 0,
++    /// Optional 0-ms multi-bridge slot (`0` = default, `1` = icpc_hard, `2` = critic, `3` = extra).
++    loop_bridge_idx: u8 = 0,
+ };
+ 
+ pub const RequestState = struct {
+@@ -57,6 +63,9 @@ pub const RequestState = struct {
+     guided_frame: grammar.Frame,
+     guided: ?grammar.Constraint,
+     vision: ?generation_mod.VisionData,
++    loop_passes: u8,
++    loop_bypass_toks: u32,
++    loop_bridge_idx: u8,
+ 
+     generated_tokens: std.ArrayList(u32),
+     stop_matcher: ?StopMatcher,
+@@ -98,6 +107,9 @@ pub const RequestState = struct {
+             .guided_frame = config.guided_frame,
+             .guided = null,
+             .vision = config.vision,
++            .loop_passes = config.loop_passes,
++            .loop_bypass_toks = config.loop_bypass_toks,
++            .loop_bridge_idx = config.loop_bridge_idx,
+             .sampler = SamplerConfig.init(config.seed),
+             .generated_tokens = .empty,
+             .stop_matcher = if (config.stop_strings) |strings| (if (strings.len > 0) StopMatcher.init(strings) else null) else null,
+diff --git a/src/generation.zig b/src/generation.zig
+index 8564295..4f51d73 100644
+--- a/src/generation.zig
++++ b/src/generation.zig
+@@ -176,6 +176,12 @@ pub const NativeDecodeOps = struct {
+     /// Optional hook returning prompt tokens served from L1/L2 prefix cache on
+     /// the most recent prefill for `slot` (0 on cache miss).
+     lastCachedTokens: ?*const fn (ctx: *anyopaque, slot: usize) usize = null,
++    /// Optional recurrent-depth loop pass count setter (`1` = stock, `2` = looped core).
++    setLoopPasses: ?*const fn (ctx: *anyopaque, passes: u8) anyerror!void = null,
++    /// Optional 0-ms multi-bridge hot-swap selector (`0` = default, `1` = icpc_hard, `2` = critic, `3` = extra).
++    setLoopBridge: ?*const fn (ctx: *anyopaque, bridge_idx: u8) anyerror!void = null,
++    /// Optional query returning whether a recurrent-depth loop bridge is loaded.
++    supportsLoopPasses: ?*const fn (ctx: *anyopaque) bool = null,
+ };
+ 
+ /// Declarative tool-call framing protocol for response/stream splitters.
+diff --git a/src/metal_infer/qwen4_verify.zig b/src/metal_infer/qwen4_verify.zig
+index d8eb21d..66014db 100644
+--- a/src/metal_infer/qwen4_verify.zig
++++ b/src/metal_infer/qwen4_verify.zig
+@@ -29,6 +29,11 @@ pub const Q4_MAX_TAPS: usize = 8;
+ const Q4_MAX_L: usize = 64;
+ const Q4_MAX_PREFILL: usize = @intCast(vc.MOE_PREFILL_MAX_CHUNK);
+ const Q4_MAX_SLOTS: usize = 32;
++pub const Q4_LOOP_MAX_CHUNK: usize = 256;
++const Q4_LOOP_CORE_START: i32 = 12;
++const Q4_LOOP_CORE_END: i32 = 28;
++pub const Q4_LOOP_CORE_GDN: usize = 12;
++pub const Q4_LOOP_CORE_FULL: usize = 4;
+ 
+ // ----------------------------------------------------------------------------
+ // Public C-ABI Extern Structs & Types
+@@ -207,6 +212,24 @@ pub const Qwen4CommitSlot = extern struct {
+     full_states: ?[*]const Qwen4FullStateView,
+ };
+ 
++pub const Qwen4LoopMixerDesc = extern struct {
++    norm_w: Qwen4TensorView = .{},
++    mix_a: Qwen4TensorView = .{},
++    mix_b_t: Qwen4TensorView = .{},
++    gamma_tanh: Qwen4TensorView = .{},
++    one_plus_dk_tanh: Qwen4TensorView = .{},
++};
++
++pub const Qwen4LoopBridgeDesc = extern struct {
++    entry_norm_s: Qwen4TensorView = .{},
++    entry_norm_a: Qwen4TensorView = .{},
++    entry_a: Qwen4TensorView = .{},
++    entry_b_t: Qwen4TensorView = .{},
++    entry_gs_tanh: Qwen4TensorView = .{},
++    entry_gm_tanh: Qwen4TensorView = .{},
++    mixers: [Q4_LOOP_CORE_FULL]Qwen4LoopMixerDesc = .{Qwen4LoopMixerDesc{}} ** Q4_LOOP_CORE_FULL,
++};
++
+ pub const Qwen4NativeEngine = opaque {};
+ 
+ // ----------------------------------------------------------------------------
+@@ -292,6 +315,44 @@ const Q4LayerBufs = struct {
+     }
+ };
+ 
++const Q4LoopMixerBufs = struct {
++    norm_w: vc.BufSlice = .{},
++    mix_a: vc.BufSlice = .{},
++    mix_b_t: vc.BufSlice = .{},
++    gamma_tanh: vc.BufSlice = .{},
++    one_plus_dk_tanh: vc.BufSlice = .{},
++
++    fn deinit(self: *Q4LoopMixerBufs) void {
++        self.norm_w.deinit();
++        self.mix_a.deinit();
++        self.mix_b_t.deinit();
++        self.gamma_tanh.deinit();
++        self.one_plus_dk_tanh.deinit();
++    }
++};
++
++const Q4LoopBridgeBufs = struct {
++    attached: bool = false,
++    entry_norm_s: vc.BufSlice = .{},
++    entry_norm_a: vc.BufSlice = .{},
++    entry_a: vc.BufSlice = .{},
++    entry_b_t: vc.BufSlice = .{},
++    entry_gs_tanh: vc.BufSlice = .{},
++    entry_gm_tanh: vc.BufSlice = .{},
++    mixers: [Q4_LOOP_CORE_FULL]Q4LoopMixerBufs = .{Q4LoopMixerBufs{}} ** Q4_LOOP_CORE_FULL,
++
++    fn deinit(self: *Q4LoopBridgeBufs) void {
++        self.attached = false;
++        self.entry_norm_s.deinit();
++        self.entry_norm_a.deinit();
++        self.entry_a.deinit();
++        self.entry_b_t.deinit();
++        self.entry_gs_tanh.deinit();
++        self.entry_gm_tanh.deinit();
++        for (&self.mixers) |*m| m.deinit();
++    }
++};
++
+ const Q4GdnReplay = struct {
+     k: [2]?*anyopaque = .{ null, null },
+     v: [2]?*anyopaque = .{ null, null },
+@@ -442,6 +503,12 @@ const Qwen4EngineImpl = struct {
+     p_hc_gate_mix: ?*anyopaque = null,
+     p_sg8_qmm: ?*anyopaque = null,
+     p_qmv_1row: ?*anyopaque = null,
++    p_q8_qmv_1row: ?*anyopaque = null,
++    p_q8_qmm_m8: ?*anyopaque = null,
++    p_q8_qmm_m8_wk8: ?*anyopaque = null,
++    p_q8_qmm_m16: ?*anyopaque = null,
++    p_q8_qmm_m16_wk8: ?*anyopaque = null,
++    p_q8_qmm_m32: ?*anyopaque = null,
+     p_gdn_conv_norm_tree: ?*anyopaque = null,
+     p_gdn_wide_tree: ?*anyopaque = null,
+     p_gdn_wide_chain: ?*anyopaque = null,
+@@ -505,6 +572,14 @@ const Qwen4EngineImpl = struct {
+     p_tree_accept_gpu: ?*anyopaque = null,
+     p_kv_compact_gpu: ?*anyopaque = null,
+ 
++    // Lazy Zero-LoRA T=2 loop bridge PSOs (loaded on attach)
++    p_loop_copy_bf16: ?*anyopaque = null,
++    p_loop_entry_norm_cat: ?*anyopaque = null,
++    p_loop_cross_norm: ?*anyopaque = null,
++    p_loop_f32_gemm_down: ?*anyopaque = null,
++    p_loop_entry_up_mix: ?*anyopaque = null,
++    p_loop_cross_up_mix: ?*anyopaque = null,
++
+     num_layers: i32 = 0,
+     start_layer: i32 = 0,
+     ple_layer: i32 = 0,
+@@ -524,6 +599,7 @@ const Qwen4EngineImpl = struct {
+     final_mixer: Q4HcBuf = .{},
+     lm_head: vc.Q4Buf = .{},
+     layers: [Q4_MAX_LAYERS]Q4LayerBufs = .{Q4LayerBufs{}} ** Q4_MAX_LAYERS,
++    loop_bridge: Q4LoopBridgeBufs = .{},
+ 
+     // Scratch buffers
+     b_embed_in: ?*anyopaque = null,
+@@ -626,12 +702,27 @@ const Qwen4EngineImpl = struct {
+     b_qsa_super_cr: [Q4_MAX_FULL]?*anyopaque = .{null} ** Q4_MAX_FULL,
+     b_qsa_pending: [Q4_MAX_FULL]?*anyopaque = .{null} ** Q4_MAX_FULL,
+ 
++    // Lazy Zero-LoRA T=2 loop scratch buffers (allocated only when loop bridge is attached)
++    b_loop_anchor: ?*anyopaque = null,
++    b_loop_s0: ?*anyopaque = null,
++    b_loop_cat: ?*anyopaque = null,
++    b_loop_mid: ?*anyopaque = null,
++    b_loop_raw_k: [Q4_LOOP_CORE_FULL]?*anyopaque = .{null} ** Q4_LOOP_CORE_FULL,
++    // Lazy Loop-DFlash2 (T=2 speculative verify/commit) Pass-1 GDN replay scratch (~36 MiB)
++    b_loop_conv_replay_slab: ?*anyopaque = null,
++    b_loop_conv_commit_descs: ?*anyopaque = null,
++    loop_gdn_replay: [Q4_LOOP_CORE_GDN]Q4GdnReplay = .{Q4GdnReplay{}} ** Q4_LOOP_CORE_GDN,
++
+     cache_conv_slab_slot: [Q4_MAX_SLOTS]vc.CachedBufSlice = .{vc.CachedBufSlice{}} ** Q4_MAX_SLOTS,
+     cache_ssm_slab_slot: [Q4_MAX_SLOTS]vc.CachedBufSlice = .{vc.CachedBufSlice{}} ** Q4_MAX_SLOTS,
+     cache_full_k_slot: [Q4_MAX_SLOTS][Q4_MAX_FULL]vc.CachedBufSlice = .{.{vc.CachedBufSlice{}} ** Q4_MAX_FULL} ** Q4_MAX_SLOTS,
+     cache_full_v_slot: [Q4_MAX_SLOTS][Q4_MAX_FULL]vc.CachedBufSlice = .{.{vc.CachedBufSlice{}} ** Q4_MAX_FULL} ** Q4_MAX_SLOTS,
+     cache_full_pk_slot: [Q4_MAX_SLOTS][Q4_MAX_FULL]vc.CachedBufSlice = .{.{vc.CachedBufSlice{}} ** Q4_MAX_FULL} ** Q4_MAX_SLOTS,
+     cache_full_pv_slot: [Q4_MAX_SLOTS][Q4_MAX_FULL]vc.CachedBufSlice = .{.{vc.CachedBufSlice{}} ** Q4_MAX_FULL} ** Q4_MAX_SLOTS,
++    cache_loop_conv_slab: vc.CachedBufSlice = .{},
++    cache_loop_ssm_slab: vc.CachedBufSlice = .{},
++    cache_loop_full_k: [Q4_LOOP_CORE_FULL]vc.CachedBufSlice = .{vc.CachedBufSlice{}} ** Q4_LOOP_CORE_FULL,
++    cache_loop_full_v: [Q4_LOOP_CORE_FULL]vc.CachedBufSlice = .{vc.CachedBufSlice{}} ** Q4_LOOP_CORE_FULL,
+ 
+     fn deinit(self: *Qwen4EngineImpl) void {
+         self.ple_worker.deinit();
+@@ -673,9 +764,11 @@ const Qwen4EngineImpl = struct {
+         vc.releasePrefixedFields(self, "cache_");
+ 
+         for (&self.gdn_replay) |*r| r.deinit();
++        for (&self.loop_gdn_replay) |*r| r.deinit();
+         for (&self.full_raw_k) |*b| shim.release(b);
+         vc.releasePrefixedFields(self, "b_");
+ 
++        self.loop_bridge.deinit();
+         self.ple.deinit();
+         self.final_mixer.deinit();
+         self.lm_head.deinit();
+@@ -746,6 +839,24 @@ fn encQmmPrefill(e: *Qwen4EngineImpl, enc: *anyopaque, ec: *shim.EncoderCache, x
+ fn encQmmPrefillOff(e: *Qwen4EngineImpl, enc: *anyopaque, ec: *shim.EncoderCache, x_buf: ?*anyopaque, x_off: usize, q4: *const vc.Q4Buf, out_buf: ?*anyopaque, out_off: usize, M: u32) void {
+     const K: u32 = @intCast(q4.k);
+     const N: u32 = @intCast(q4.n);
++    if (q4.bits == 8) {
++        if (M == 1 and e.p_q8_qmv_1row != null and (K & 63) == 0) {
++            vc.CmdEncoder.init(enc, ec).runTg(e.p_q8_qmv_1row, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), K, N }, .{ (N + 15) / 16, 1, 1 }, .{ 128, 1, 1 });
++            return;
++        }
++        if (M <= 8) {
++            const use_wk8 = (K >= 1024 and e.p_q8_qmm_m8_wk8 != null);
++            vc.CmdEncoder.init(enc, ec).runTg(if (use_wk8) e.p_q8_qmm_m8_wk8 else e.p_q8_qmm_m8, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 31) / 32, 1, 1 }, .{ if (use_wk8) 256 else 128, 1, 1 });
++            return;
++        }
++        if (M <= 16) {
++            const use_wk8 = (K >= 1024 and e.p_q8_qmm_m16_wk8 != null);
++            vc.CmdEncoder.init(enc, ec).runTg(if (use_wk8) e.p_q8_qmm_m16_wk8 else e.p_q8_qmm_m16, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 15) / 16, 1, 1 }, .{ if (use_wk8) 256 else 128, 1, 1 });
++            return;
++        }
++        vc.CmdEncoder.init(enc, ec).runTg(e.p_q8_qmm_m32, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), M, K, N }, .{ (N + 15) / 16, (M + 31) >> 5, 1 }, .{ 128, 1, 1 });
++        return;
++    }
+     if (M == 1 and e.p_qmv_1row != null and (K & 63) == 0) {
+         vc.CmdEncoder.init(enc, ec).runTg(e.p_qmv_1row, .{ vc.bo(x_buf, x_off), q4, vc.bo(out_buf, out_off), K, N }, .{ (N + 15) / 16, 1, 1 }, .{ 128, 1, 1 });
+         return;
+@@ -1137,6 +1248,12 @@ pub export fn qwen4_native_create(desc_opt: ?*const Qwen4ModelDesc) callconv(.c)
+         .{ .field = "p_hc_gate_mix", .kernel = "q4_hc_gate_mix" },
+         .{ .field = "p_sg8_qmm", .kernel = "q4_sg8_qmm_ct2_nsg8" },
+         .{ .field = "p_qmv_1row", .kernel = "q4_qmv_1row", .required = false },
++        .{ .field = "p_q8_qmv_1row", .kernel = "q8_qmv_1row", .required = false },
++        .{ .field = "p_q8_qmm_m8", .kernel = "q8_qmm_m8", .required = false },
++        .{ .field = "p_q8_qmm_m8_wk8", .kernel = "q8_qmm_m8_wk8", .required = false },
++        .{ .field = "p_q8_qmm_m16", .kernel = "q8_qmm_m16", .required = false },
++        .{ .field = "p_q8_qmm_m16_wk8", .kernel = "q8_qmm_m16_wk8", .required = false },
++        .{ .field = "p_q8_qmm_m32", .kernel = "q8_qmm_m32", .required = false },
+         .{ .field = "p_gdn_conv_norm_tree", .kernel = "q4_gdn_conv_silu_norm_tree" },
+         .{ .field = "p_gdn_wide_tree", .kernel = "q4_gdn_wide_tree" },
+         .{ .field = "p_gdn_wide_chain", .kernel = "q4_gdn_wide_chain" },
+@@ -1294,6 +1411,25 @@ pub export fn qwen4_native_create(desc_opt: ?*const Qwen4ModelDesc) callconv(.c)
+     }
+     e.num_gdn = ng;
+     e.num_full = nf;
++    {
++        var q8_cnt: u32 = 0;
++        if (e.ple.key_proj.bits == 8) q8_cnt += 1;
++        if (e.ple.value_proj.bits == 8) q8_cnt += 1;
++        for (e.layers[@intCast(desc.start_layer)..@intCast(desc.num_layers)]) |*lb| {
++            if (lb.is_full == 0) {
++                if (lb.gdn_in_all.bits == 8) q8_cnt += 1;
++                if (lb.gdn_out_proj.bits == 8) q8_cnt += 1;
++            } else {
++                if (lb.full_qkv_idx.bits == 8) q8_cnt += 1;
++                if (lb.full_o_proj.bits == 8) q8_cnt += 1;
++            }
++            if (lb.sh_gate_up.bits == 8) q8_cnt += 1;
++            if (lb.sh_down.bits == 8) q8_cnt += 1;
++        }
++        if (q8_cnt > 0) {
++            std.log.info("[qwen4_mixed] active Q8_G64 dense projections: {d} matrices (M1/M8/M16/M32 Metal Q8 dispatch enabled)", .{q8_cnt});
++        }
++    }
+ 
+     const vocab_u: usize = @intCast(e.vocab_size);
+     const n_topk_u: usize = @intCast(e.n_topk_blocks);
+@@ -4413,6 +4549,1085 @@ pub export fn qwen4_native_prefill_batch(
+     return prefillBatchImpl(e, inputs, @intCast(batch_size_in), false, null, out);
+ }
+ 
++// ----------------------------------------------------------------------------
++// C-ABI Exports: Native Looped-Qwen4 T=2 Bridge (Dedicated Safe Path)
++// Stock T=1 paths above are completely untouched.
++// ----------------------------------------------------------------------------
++
++pub export fn qwen4_native_attach_loop_bridge(
++    eng: ?*Qwen4NativeEngine,
++    desc_opt: ?*const Qwen4LoopBridgeDesc,
++) callconv(.c) c_int {
++    const e = fromHandle(eng) orelse return -1;
++    waitPendingCommit(e);
++    q4DrainQueue(e);
++
++    const desc = desc_opt orelse {
++        e.loop_bridge.deinit();
++        return 0;
++    };
++    if (e.num_layers != 40 or e.start_layer != 0) return -2;
++    const dev = e.dev orelse return -3;
++    const lib = e.lib orelse return -3;
++
++    // Load loop PSOs lazily.
++    if (e.p_loop_copy_bf16 == null) e.p_loop_copy_bf16 = makePso(dev, lib, "q4_loop_copy_bf16");
++    if (e.p_loop_entry_norm_cat == null) e.p_loop_entry_norm_cat = makePso(dev, lib, "q4_loop_entry_norm_cat");
++    if (e.p_loop_cross_norm == null) e.p_loop_cross_norm = makePso(dev, lib, "q4_loop_cross_norm");
++    if (e.p_loop_f32_gemm_down == null) e.p_loop_f32_gemm_down = makePso(dev, lib, "q4_loop_f32_gemm_down");
++    if (e.p_loop_entry_up_mix == null) e.p_loop_entry_up_mix = makePso(dev, lib, "q4_loop_entry_up_mix");
++    if (e.p_loop_cross_up_mix == null) e.p_loop_cross_up_mix = makePso(dev, lib, "q4_loop_cross_up_mix");
++    if (e.p_loop_copy_bf16 == null or e.p_loop_entry_norm_cat == null or
++        e.p_loop_cross_norm == null or e.p_loop_f32_gemm_down == null or
++        e.p_loop_entry_up_mix == null or e.p_loop_cross_up_mix == null)
++    {
++        return -4;
++    }
++
++    // Allocate private scratch buffers lazily (`~24.4 MiB` for Q4_LOOP_MAX_CHUNK=256).
++    if (e.b_loop_anchor == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_MAX_CHUNK * 8192 * 2, true) orelse return -5;
++        replaceQ4ResBuf(e, &e.b_loop_anchor, nb);
++    }
++    if (e.b_loop_s0 == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_MAX_CHUNK * 8192 * 2, true) orelse return -5;
++        replaceQ4ResBuf(e, &e.b_loop_s0, nb);
++    }
++    if (e.b_loop_cat == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_MAX_CHUNK * 16384 * 4, true) orelse return -5;
++        replaceQ4ResBuf(e, &e.b_loop_cat, nb);
++    }
++    if (e.b_loop_mid == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_MAX_CHUNK * 128 * 4, true) orelse return -5;
++        replaceQ4ResBuf(e, &e.b_loop_mid, nb);
++    }
++    for (0..Q4_LOOP_CORE_FULL) |mi| {
++        if (e.b_loop_raw_k[mi] == null) {
++            const nb = shim.allocBuf(dev, Q4_LOOP_MAX_CHUNK * 128 * 2, true) orelse return -5;
++            replaceQ4ResBuf(e, &e.b_loop_raw_k[mi], nb);
++        }
++    }
++
++    var nb: Q4LoopBridgeBufs = .{};
++    errdefer nb.deinit();
++    nb.entry_norm_s = vc.wrapView(dev, desc.entry_norm_s, null);
++    nb.entry_norm_a = vc.wrapView(dev, desc.entry_norm_a, null);
++    nb.entry_a = vc.wrapView(dev, desc.entry_a, null);
++    nb.entry_b_t = vc.wrapView(dev, desc.entry_b_t, null);
++    nb.entry_gs_tanh = vc.wrapView(dev, desc.entry_gs_tanh, null);
++    nb.entry_gm_tanh = vc.wrapView(dev, desc.entry_gm_tanh, null);
++    if (nb.entry_norm_s.buf == null or nb.entry_norm_a.buf == null or
++        nb.entry_a.buf == null or nb.entry_b_t.buf == null or
++        nb.entry_gs_tanh.buf == null or nb.entry_gm_tanh.buf == null)
++    {
++        nb.deinit();
++        return -6;
++    }
++    for (0..Q4_LOOP_CORE_FULL) |mi| {
++        const dm = &desc.mixers[mi];
++        var bm = &nb.mixers[mi];
++        bm.norm_w = vc.wrapView(dev, dm.norm_w, null);
++        bm.mix_a = vc.wrapView(dev, dm.mix_a, null);
++        bm.mix_b_t = vc.wrapView(dev, dm.mix_b_t, null);
++        bm.gamma_tanh = vc.wrapView(dev, dm.gamma_tanh, null);
++        bm.one_plus_dk_tanh = vc.wrapView(dev, dm.one_plus_dk_tanh, null);
++        if (bm.norm_w.buf == null or bm.mix_a.buf == null or bm.mix_b_t.buf == null or
++            bm.gamma_tanh.buf == null or bm.one_plus_dk_tanh.buf == null)
++        {
++            nb.deinit();
++            return -6;
++        }
++    }
++    nb.attached = true;
++    e.loop_bridge.deinit();
++    e.loop_bridge = nb;
++    return 0;
++}
++
++fn encodeQ4LoopLayer(
++    e: *Qwen4EngineImpl,
++    cb_p: *?*anyopaque,
++    enc_p: *?*anyopaque,
++    ec: *shim.EncoderCache,
++    lb: *const Q4LayerBufs,
++    li: i32,
++    capture_taps: bool,
++    cur_h_p: *?*anyopaque,
++    h_ping_p: *usize,
++    gdn_conv: vc.BufSlice,
++    gdn_ssm: vc.BufSlice,
++    full_k: vc.BufSlice,
++    full_v: vc.BufSlice,
++    full_fs: *const Qwen4FullStateView,
++    raw_k_buf: ?*anyopaque,
++    next_w: vc.BufSlice,
++    S: u32,
++) i32 {
++    encHcFromNormed(e, enc_p.*.?, ec, &lb.attn_hc, S);
++    if (capture_taps) encodeQ4CopyTaps(e, enc_p.*.?, ec, li, S);
++    if (lb.is_full == 0) {
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_mixed, 0, &lb.gdn_in_all, e.b_pf_gdn_in_all, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++        const sc = [1]vc.BufSlice{gdn_conv};
++        const ss = [1]vc.BufSlice{gdn_ssm};
++        const ro0 = [1]u32{0};
++        const s0 = [1]u32{S};
++        encodeQ4GdnPfChain(e, enc_p.*.?, ec, lb, &sc, &ss, &ro0, &s0, S);
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_gdn_flat, 0, &lb.gdn_out_proj, e.b_branch, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++    } else {
++        const all_cols: u32 = @intCast(lb.full_all_proj_cols);
++        const raw_k_off: u32 = @intCast(lb.full_raw_k_off);
++        const old_kv: u32 = @intCast(full_fs.old_kv_len);
++        const kv_cap: u32 = @intCast(full_fs.kv_cap);
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_mixed, 0, &lb.full_qkv_idx, e.b_full_all, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++        vc.CmdEncoder.init(enc_p.*.?, ec).runTgB(
++            e.p_full_qkv_rope,
++            .{ e.b_full_all, lb.full_q_norm, lb.full_k_norm, e.b_rope_cs, e.b_full_q, full_k, full_v, raw_k_buf, S, old_kv, kv_cap, all_cols, raw_k_off },
++            .{ 18, S, 1 },
++            .{ 256, 1, 1 },
++        );
++        if (S >= 8 and e.prefill_attn != null) {
++            if (!encodeQ4PrefillAttnSlot(e, enc_p.*.?, ec, 0, 0, 0, full_k, full_v, full_k, full_v, S, old_kv, kv_cap, all_cols, 0, 0)) return -1;
++            mtl.dmlx_mtl_enc_barrier(enc_p.*);
++        } else if (old_kv >= 256 and S <= Q4_LOOP_MAX_CHUNK) {
++            encodeQ4DenseSdpaSplit(e, enc_p.*.?, ec, 0, 0, 0, 0, full_k, full_v, full_k, full_v, S, old_kv, kv_cap, all_cols, 0, 0, false);
++        } else {
++            if (!encodeQ4PrefillAttnSlot(e, enc_p.*.?, ec, 0, 0, 0, full_k, full_v, full_k, full_v, S, old_kv, kv_cap, all_cols, 0, 0)) return -1;
++            mtl.dmlx_mtl_enc_barrier(enc_p.*);
++        }
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_full_gated, 0, &lb.full_o_proj, e.b_branch, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++    }
++
++    const next_h_attn = e.b_h[h_ping_p.*];
++    h_ping_p.* ^= 1;
++    encodeQ4HcCombineRmsnorm(e, enc_p.*.?, ec, cur_h_p.*, 0, 0, lb.mlp_hc.hc_norm, next_h_attn, S);
++    cur_h_p.* = next_h_attn;
++
++    encHcFromNormed(e, enc_p.*.?, ec, &lb.mlp_hc, S);
++    var dummy_p: f64 = 0;
++    return encodeQ4MoeSublayer(e, cb_p, enc_p, ec, lb, cur_h_p, h_ping_p, next_w, S, true, false, 0, 0, false, &dummy_p, &dummy_p, &dummy_p);
++}
++
++/// Dedicated single-slot Zero-LoRA `T=2` looped prefill/decode chunk (`S <= 256`).
++/// Executes Prelude (`L0..L11`) -> Core Pass 0 (`L12..L27`) -> `HCWorkspaceEntry` ->
++/// Core Pass 1 (`L12..L27` with 4x `HCCrossPassMixer` at `L15,19,23,27` and isolated
++/// Pass-1 states) -> Coda (`L28..L39`) -> Final Mixer -> LM Head.
++pub export fn qwen4_native_prefill_chunk_loop(
++    eng: ?*Qwen4NativeEngine,
++    inp_opt: ?*const Qwen4PrefillInputs,
++    p1_gdn_opt: ?[*]const Qwen4GdnStateView,
++    p1_full_opt: ?[*]const Qwen4FullStateView,
++    out_opt: ?*Qwen4PrefillOutputs,
++) callconv(.c) i32 {
++    const e = fromHandle(eng) orelse return -1;
++    const inp = inp_opt orelse return -1;
++    const p1_gdn = p1_gdn_opt orelse return -1;
++    const p1_full = p1_full_opt orelse return -1;
++    const out = out_opt orelse return -1;
++    if (!e.loop_bridge.attached or e.num_layers != 40 or e.start_layer != 0) return -1;
++    if (inp.S < 1 or inp.S > @as(i32, Q4_LOOP_MAX_CHUNK)) return -1;
++    const S: u32 = @intCast(inp.S);
++
++    flushPendingVerify(e);
++    waitPendingCommit(e);
++    flushDeferredGdnSsm(e, null, false);
++
++    const dev = e.dev.?;
++    const ng: usize = @intCast(e.num_gdn);
++    const nf: usize = @intCast(e.num_full);
++    if (S > Q4_MAX_L and e.prefill_attn == null) {
++        if (!ensureQ4QsaScratch(e, S, 0)) return -1;
++    }
++
++    // Copy inputs & build RoPE + linear conv ancestry.
++    const emb_dst = vc.bufBytes(e.b_embed_in);
++    const ple_dst = vc.bufBytes(e.b_ple_emb_in);
++    const pa_dst = vc.bufPtr(i32, e.b_ple_anc);
++    const ca_dst = vc.bufPtr(i32, e.b_conv_anc);
++    const rope_dst = vc.bufPtr(f32, e.b_rope_cs);
++    const rp_dst = vc.bufPtr(i32, e.b_row_parent);
++    const Su: usize = @intCast(S);
++    const emb_src: [*]const u8 = @ptrCast(inp.embed_bf16.?);
++    @memcpy(emb_dst[0 .. Su * 2048 * 2], emb_src[0 .. Su * 2048 * 2]);
++    if (inp.ple_prep_cb == null) {
++        if (inp.ple_emb_bf16 == null or inp.ple_anc == null) return -1;
++        const ple_src: [*]const u8 = @ptrCast(inp.ple_emb_bf16.?);
++        @memcpy(ple_dst[0 .. Su * 2048 * 2], ple_src[0 .. Su * 2048 * 2]);
++        @memcpy(pa_dst[0 .. Su * 4], inp.ple_anc.?[0 .. Su * 4]);
++    }
++    e.rope_cache.fillPackedSeq(rope_dst, inp.start_pos, Su);
++    for (0..Su) |r| {
++        const ri: i32 = @intCast(r);
++        rp_dst[r] = if (r == 0) -1 else (ri - 1);
++        for (0..4) |j| ca_dst[r * 4 + j] = ri - 3 + @as(i32, @intCast(j));
++    }
++
++    // Wrap Pass-0 states (BF16 slabs; PagedKV is strictly disabled on the T=2 path).
++    var sw: Q4SlotWrapBufs = .{};
++    const inp_arr = [1]Qwen4PrefillInputs{inp.*};
++    if (!wrapQ4SlotStates(e, dev, &inp_arr, 1, ng, nf, false, &sw)) return -1;
++
++    // Wrap Pass-1 dedicated core states (`12` GDN + `4` FullAttn).
++    const p1_conv_base = p1_gdn[0].conv_state_ptr orelse return -1;
++    const p1_conv_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_state_ptr orelse return -1;
++    if (@intFromPtr(p1_conv_last) < @intFromPtr(p1_conv_base)) return -1;
++    const p1_conv_total = (@intFromPtr(p1_conv_last) - @intFromPtr(p1_conv_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_nbytes;
++    const p1_conv_slab = e.cache_loop_conv_slab.wrap(dev, p1_conv_base, p1_conv_total);
++    if (p1_conv_slab.buf == null) return -1;
++
++    const p1_ssm_base = p1_gdn[0].ssm_state_ptr orelse return -1;
++    const p1_ssm_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_state_ptr orelse return -1;
++    if (@intFromPtr(p1_ssm_last) < @intFromPtr(p1_ssm_base)) return -1;
++    const p1_ssm_total = (@intFromPtr(p1_ssm_last) - @intFromPtr(p1_ssm_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_nbytes;
++    const p1_ssm_slab = e.cache_loop_ssm_slab.wrap(dev, p1_ssm_base, p1_ssm_total);
++    if (p1_ssm_slab.buf == null) return -1;
++
++    var p1_gdn_conv: [Q4_LOOP_CORE_GDN]vc.BufSlice = undefined;
++    var p1_gdn_ssm: [Q4_LOOP_CORE_GDN]vc.BufSlice = undefined;
++    for (0..Q4_LOOP_CORE_GDN) |i| {
++        p1_gdn_conv[i] = vc.subSliceFromBase(p1_conv_slab, p1_conv_base, p1_gdn[i].conv_state_ptr);
++        p1_gdn_ssm[i] = vc.subSliceFromBase(p1_ssm_slab, p1_ssm_base, p1_gdn[i].ssm_state_ptr);
++        if (p1_gdn_conv[i].buf == null or p1_gdn_ssm[i].buf == null) return -1;
++    }
++
++    const is_kvlast = (p1_full[0].k_slab_ptr == inp.full_states[3].k_slab_ptr);
++    var p1_full_k: [Q4_LOOP_CORE_FULL]vc.BufSlice = undefined;
++    var p1_full_v: [Q4_LOOP_CORE_FULL]vc.BufSlice = undefined;
++    if (is_kvlast) {
++        for (0..Q4_LOOP_CORE_FULL) |i| {
++            p1_full_k[i] = sw.full_k[0][3 + i];
++            p1_full_v[i] = sw.full_v[0][3 + i];
++        }
++    } else {
++        for (0..Q4_LOOP_CORE_FULL) |i| {
++            const fs = &p1_full[i];
++            p1_full_k[i] = e.cache_loop_full_k[i].wrapEpoch(dev, fs.k_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            p1_full_v[i] = e.cache_loop_full_v[i].wrapEpoch(dev, fs.v_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            if (p1_full_k[i].buf == null or p1_full_v[i].buf == null) return -1;
++        }
++    }
++
++    var ple_pending = false;
++    defer if (ple_pending) {
++        _ = e.ple_worker.wait();
++    };
++    const ro_one = [1]u32{0};
++    const s_one = [1]u32{S};
++    if (inp.ple_prep_cb != null and !submitQ4PleJobs(e, &inp_arr, 1, &ro_one, S, true, ple_dst, pa_dst, &ple_pending)) return -1;
++
++    const t0 = vc.nowMs();
++    var cb: ?*anyopaque = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++    defer shim.release(&cb);
++    var enc: ?*anyopaque = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++    defer {
++        if (enc) |en| {
++            mtl.dmlx_mtl_enc_end(en);
++            mtl.dmlx_mtl_release(en);
++            enc = null;
++        }
++    }
++    var ec = shim.EncoderCache{};
++    var cur_h = e.b_h[0];
++    var h_ping: usize = 1;
++    var gi: usize = 0;
++    var fi: usize = 0;
++    const dummy_fs = Qwen4FullStateView{ .old_kv_len = 0 };
++    const n_vec4: u32 = S * 2048;
++    const want_taps = (inp.capture_taps != 0 and e.tap_count > 0 and e.b_tap_out != null);
++
++    encodeQ4TileEmbed(e, enc.?, &ec, cur_h, S);
++
++    // 1. Prelude: L0..L11
++    var li: i32 = 0;
++    while (li < Q4_LOOP_CORE_START) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        if (li == e.ple_layer) {
++            if (ple_pending) {
++                mtl.dmlx_mtl_enc_end(enc);
++                shim.release(&enc);
++                mtl.dmlx_mtl_cmdbuf_commit(cb);
++                ple_pending = false;
++                if (e.ple_worker.wait() != 0) {
++                    mtl.dmlx_mtl_cmdbuf_wait(cb);
++                    return -1;
++                }
++                shim.release(&cb);
++                cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++                enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++                ec.reset();
++            }
++            encodeQ4PleSublayer(e, enc.?, &ec, &cur_h, &h_ping, lb, sw.ple_conv[0..1], vc.bo(e.b_ple_c_in, 0), &ro_one, &s_one, S, true);
++        }
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopLayer(e, &cb, &enc, &ec, lb, li, false, &cur_h, &h_ping, g_conv, g_ssm, f_k, f_v, f_fs, rk, next_w, S) != 0) {
++            return failPrefillDrain(e, &ple_pending, &enc, &cb);
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    // Save Prelude exit (`anchor`) before Core Pass 0.
++    vc.CmdEncoder.init(enc.?, &ec).runTgB(e.p_loop_copy_bf16, .{ cur_h, e.b_loop_anchor, n_vec4 }, .{ (n_vec4 + 255) / 256, 1, 1 }, .{ 256, 1, 1 });
++
++    // Split CB at L12 for S==1 decode to overlap CPU encoding with Prelude GPU execution.
++    if (S == 1) {
++        mtl.dmlx_mtl_enc_end(enc);
++        shim.release(&enc);
++        mtl.dmlx_mtl_cmdbuf_commit(cb);
++        shim.release(&cb);
++        cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++        enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++        ec.reset();
++    }
++
++    // 2. Core Pass 0: L12..L27 (Pass-0 states `gi=9..20`, `fi=3..6`)
++    li = Q4_LOOP_CORE_START;
++    while (li < Q4_LOOP_CORE_END) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopLayer(e, &cb, &enc, &ec, lb, li, false, &cur_h, &h_ping, g_conv, g_ssm, f_k, f_v, f_fs, rk, next_w, S) != 0) {
++            return failPrefillDrain(e, &ple_pending, &enc, &cb);
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    // Save Core Pass-0 exit (`s0`), then apply HCWorkspaceEntry -> L12 input (`cur_h` + `b_normed`).
++    {
++        const ce = vc.CmdEncoder.init(enc.?, &ec);
++        const br = &e.loop_bridge;
++        ce.runTgB(e.p_loop_copy_bf16, .{ cur_h, e.b_loop_s0, n_vec4 }, .{ (n_vec4 + 255) / 256, 1, 1 }, .{ 256, 1, 1 });
++        ce.runTgB(e.p_loop_entry_norm_cat, .{ e.b_loop_s0, e.b_loop_anchor, br.entry_norm_s, br.entry_norm_a, e.b_loop_cat, S, e.rms_eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++        ce.runTgB(e.p_loop_f32_gemm_down, .{ e.b_loop_cat, br.entry_a, e.b_loop_mid, S, @as(u32, 16384) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++        const next_h = e.b_h[h_ping];
++        h_ping ^= 1;
++        ce.runTgB(
++            e.p_loop_entry_up_mix,
++            .{ e.b_loop_cat, e.b_loop_anchor, e.b_loop_mid, br.entry_b_t, br.entry_gs_tanh, br.entry_gm_tanh, e.layers[Q4_LOOP_CORE_START].attn_hc.hc_norm, next_h, e.b_normed, S, e.rms_eps },
++            .{ 1, 4, S },
++            .{ 256, 1, 1 },
++        );
++        cur_h = next_h;
++    }
++
++    if (S == 1) {
++        mtl.dmlx_mtl_enc_end(enc);
++        shim.release(&enc);
++        mtl.dmlx_mtl_cmdbuf_commit(cb);
++        shim.release(&cb);
++        cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++        enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++        ec.reset();
++    }
++
++    // 3. Core Pass 1: L12..L27 (dedicated Pass-1 states + HCCrossPassMixer before L15, L19, L23, L27)
++    var p1_gi: usize = 0;
++    var p1_fi: usize = 0;
++    li = Q4_LOOP_CORE_START;
++    while (li < Q4_LOOP_CORE_END) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        if (lb.is_full != 0) {
++            const mx = &e.loop_bridge.mixers[p1_fi];
++            const ce = vc.CmdEncoder.init(enc.?, &ec);
++            ce.runTgB(e.p_loop_cross_norm, .{ e.b_loop_s0, mx.norm_w, e.b_loop_cat, S, e.rms_eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            ce.runTgB(e.p_loop_f32_gemm_down, .{ e.b_loop_cat, mx.mix_a, e.b_loop_mid, S, @as(u32, 8192) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++            const next_h = e.b_h[h_ping];
++            h_ping ^= 1;
++            ce.runTgB(
++                e.p_loop_cross_up_mix,
++                .{ cur_h, e.b_loop_mid, mx.mix_b_t, mx.gamma_tanh, mx.one_plus_dk_tanh, lb.attn_hc.hc_norm, next_h, e.b_normed, S, e.rms_eps },
++                .{ 1, 4, S },
++                .{ 256, 1, 1 },
++            );
++            cur_h = next_h;
++        }
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) p1_gdn_conv[p1_gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) p1_gdn_ssm[p1_gi] else vc.BufSlice{};
++        const f_k = if (lb.is_full != 0) p1_full_k[p1_fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) p1_full_v[p1_fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) (if (is_kvlast) &inp.full_states[3 + p1_fi] else &p1_full[p1_fi]) else &dummy_fs;
++        const rk = if (lb.is_full != 0) (if (is_kvlast) e.full_raw_k[3 + p1_fi] else e.b_loop_raw_k[p1_fi]) else null;
++        if (encodeQ4LoopLayer(e, &cb, &enc, &ec, lb, li, want_taps, &cur_h, &h_ping, g_conv, g_ssm, f_k, f_v, f_fs, rk, next_w, S) != 0) {
++            return failPrefillDrain(e, &ple_pending, &enc, &cb);
++        }
++        if (lb.is_full == 0) p1_gi += 1 else p1_fi += 1;
++    }
++
++    if (S == 1) {
++        mtl.dmlx_mtl_enc_end(enc);
++        shim.release(&enc);
++        mtl.dmlx_mtl_cmdbuf_commit(cb);
++        shim.release(&cb);
++        cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++        enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++        ec.reset();
++    }
++
++    // 4. Coda: L28..L39 (Pass-0 states `gi=21..29`, `fi=7..9`)
++    li = Q4_LOOP_CORE_END;
++    while (li < e.num_layers) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        const next_w = if (li + 1 < e.num_layers) e.layers[@intCast(li + 1)].attn_hc.hc_norm else e.final_mixer.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopLayer(e, &cb, &enc, &ec, lb, li, want_taps, &cur_h, &h_ping, g_conv, g_ssm, f_k, f_v, f_fs, rk, next_w, S) != 0) {
++            return failPrefillDrain(e, &ple_pending, &enc, &cb);
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    // 5. Final Mixer + LM Head
++    const last_row_off: usize = @as(usize, S - 1) * 2048 * 2;
++    if (inp.compute_logits != 0 or want_taps) {
++        encHcFromNormed(e, enc.?, &ec, &e.final_mixer, S);
++        if (want_taps) encodeQ4CopyTaps(e, enc.?, &ec, e.num_layers, S);
++    }
++    if (inp.compute_logits == 2) {
++        encodeQ4LmArgmax(e, enc.?, &ec, e.b_mixed, last_row_off, 1);
++    } else if (inp.compute_logits != 0) {
++        const V: u32 = @intCast(e.vocab_size);
++        vc.CmdEncoder.init(enc.?, &ec).runTg(e.p_lm_logits, .{ vc.bo(e.b_mixed, last_row_off), &e.lm_head, e.b_pf_logits, @as(u32, 1), V }, .{ 1, (V + 63) >> 6, 1 }, .{ 128, 1, 1 });
++    }
++
++    if (ple_pending) {
++        ple_pending = false;
++        if (e.ple_worker.wait() != 0) return failPrefillDrain(e, &ple_pending, &enc, &cb);
++    }
++    mtl.dmlx_mtl_enc_end(enc);
++    shim.release(&enc);
++    if (mtl.dmlx_mtl_cmdbuf_commit_and_wait(cb, "qwen4_prefill_loop_t2") != 0) return -1;
++
++    out.gpu_ms = vc.nowMs() - t0;
++    out.logits_bf16 = if (inp.compute_logits == 1) mtl.dmlx_mtl_buf_contents(e.b_pf_logits) else null;
++    out.argmax_id = if (inp.compute_logits == 2) vc.bufConstPtr(i32, e.b_argmax_ids)[0] else -1;
++    out.tap_bf16 = if (want_taps) mtl.dmlx_mtl_buf_contents(e.b_tap_out) else null;
++    out.last_hidden_bf16 = if (inp.compute_logits != 0) @ptrCast(vc.bufConstBytes(e.b_mixed) + last_row_off) else null;
++    for (0..nf) |i| {
++        out.full_raw_k[i] = mtl.dmlx_mtl_buf_contents(e.full_raw_k[i]);
++        out.qsa_btopk[i] = 0;
++        out.qsa_top_b[i] = null;
++    }
++    return 0;
++}
++
++fn ensureLoopSpecScratch(e: *Qwen4EngineImpl, dev: *anyopaque) bool {
++    var allocated = false;
++    if (e.b_loop_conv_replay_slab == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_CORE_GDN * Q4_MAX_L * 12352 * 2, true) orelse return false;
++        replaceQ4ResBuf(e, &e.b_loop_conv_replay_slab, nb);
++        allocated = true;
++    }
++    if (e.b_loop_conv_commit_descs == null) {
++        const nb = shim.allocBuf(dev, Q4_LOOP_CORE_GDN * @sizeOf(vc.DmlxConvCommitDesc), false) orelse return false;
++        const dst: [*]vc.DmlxConvCommitDesc = @ptrCast(@alignCast(mtl.dmlx_mtl_buf_contents(nb).?));
++        for (0..Q4_LOOP_CORE_GDN) |i| {
++            dst[i] = .{
++                .state_elem_off = @intCast(i * 3 * 8192),
++                .tape_elem_off = @intCast(i * Q4_MAX_L * 12352),
++                .channels = 8192,
++                .in_stride = 12352,
++                .taps = 3,
++            };
++        }
++        replaceQ4ResBuf(e, &e.b_loop_conv_commit_descs, nb);
++        allocated = true;
++    }
++    for (0..Q4_LOOP_CORE_GDN) |i| {
++        if (e.loop_gdn_replay[i].k[0] == null) {
++            const bk = shim.allocBuf(dev, Q4_MAX_L * 2048 * 4, true) orelse return false;
++            const bv = shim.allocBuf(dev, Q4_MAX_L * 4096 * 4, true) orelse return false;
++            const bb = shim.allocBuf(dev, Q4_MAX_L * 32 * 8, true) orelse return false;
++            replaceQ4ResBuf(e, &e.loop_gdn_replay[i].k[0], bk);
++            replaceQ4ResBuf(e, &e.loop_gdn_replay[i].v[0], bv);
++            replaceQ4ResBuf(e, &e.loop_gdn_replay[i].bg[0], bb);
++            allocated = true;
++        }
++    }
++    if (allocated) {
++        if (e.runtime) |rt| rt_mod.dmlx_rt_residency_commit(rt);
++    }
++    return true;
++}
++
++fn encodeQ4LoopVerifyLayer(
++    e: *Qwen4EngineImpl,
++    cb_p: *?*anyopaque,
++    enc_p: *?*anyopaque,
++    ec: *shim.EncoderCache,
++    lb: *const Q4LayerBufs,
++    li: i32,
++    capture_taps: bool,
++    cur_h_p: *?*anyopaque,
++    h_ping_p: *usize,
++    gdn_conv: vc.BufSlice,
++    gdn_ssm: vc.BufSlice,
++    conv_replay_slab: ?*anyopaque,
++    gdn_in_off: usize,
++    rp: *const Q4GdnReplay,
++    full_k: vc.BufSlice,
++    full_v: vc.BufSlice,
++    full_fs: *const Qwen4FullStateView,
++    raw_k_buf: ?*anyopaque,
++    next_w: vc.BufSlice,
++    S: u32,
++    is_chain: bool,
++    dfs_len: u32,
++) i32 {
++    encHcFromNormed(e, enc_p.*.?, ec, &lb.attn_hc, S);
++    if (capture_taps) encodeQ4CopyTaps(e, enc_p.*.?, ec, li, S);
++
++    if (lb.is_full == 0) {
++        encQmmPrefillOff(e, enc_p.*.?, ec, e.b_mixed, 0, &lb.gdn_in_all, conv_replay_slab, gdn_in_off, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++        const ce_g = vc.CmdEncoder.init(enc_p.*.?, ec);
++        ce_g.runTgB(
++            e.p_gdn_conv_norm_tree,
++            .{ gdn_conv, vc.bo(conv_replay_slab, gdn_in_off), lb.gdn_conv_w, e.b_conv_anc, e.b_gdn_q, rp.k[0], rp.v[0], S, lb.gdn_neg_exp_a, lb.gdn_dt_bias, rp.bg[0] },
++            .{ 1, 32, S },
++            .{ 128, 1, 1 },
++        );
++        const pso = if (is_chain) e.p_gdn_wide_chain else e.p_gdn_wide_tree;
++        const len_u: u32 = if (is_chain) S else dfs_len;
++        ce_g.pso(pso);
++        ce_g.bind(.{ e.b_gdn_q, rp.k[0], rp.v[0], rp.bg[0], gdn_ssm });
++        var next_idx: u32 = 5;
++        if (!is_chain) {
++            ce_g.buf(e.b_dfs_tape, 0, next_idx);
++            next_idx += 1;
++        }
++        ce_g.buf(e.b_gdn_y, 0, next_idx);
++        ce_g.val(len_u, next_idx + 1);
++        mtl.dmlx_mtl_enc_dispatch_tg(enc_p.*, 1, 32, 32, 32, 4, 1);
++        ce_g.barrier();
++
++        ce_g.runTgB(e.p_gdn_out_gate, .{ e.b_gdn_y, vc.bo(conv_replay_slab, gdn_in_off), lb.gdn_norm_w, e.b_gdn_flat, S }, .{ 1, 32, S }, .{ 128, 1, 1 });
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_gdn_flat, 0, &lb.gdn_out_proj, e.b_branch, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++    } else {
++        const apc: u32 = @intCast(lb.full_all_proj_cols);
++        const rko: u32 = @intCast(lb.full_raw_k_off);
++        const old_kv: u32 = @intCast(full_fs.old_kv_len);
++        const kv_cap: u32 = @intCast(full_fs.kv_cap);
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_mixed, 0, &lb.full_qkv_idx, e.b_full_all, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++
++        const ce_f = vc.CmdEncoder.init(enc_p.*.?, ec);
++        ce_f.runTgB(
++            e.p_full_qkv_rope,
++            .{ e.b_full_all, lb.full_q_norm, lb.full_k_norm, e.b_rope_cs, e.b_full_q, full_k, full_v, raw_k_buf, S, old_kv, kv_cap, apc, rko },
++            .{ 18, S, 1 },
++            .{ 256, 1, 1 },
++        );
++        if (old_kv >= 256 and S <= Q4_MAX_PREFILL) {
++            encodeQ4DenseSdpaSplit(e, enc_p.*.?, ec, 0, 0, 0, 0, full_k, full_v, full_k, full_v, S, old_kv, kv_cap, apc, 0, 0, true);
++        } else {
++            ce_f.runTgB(
++                e.p_full_sdpa_gate,
++                .{ e.b_full_q, full_k, full_v, e.b_full_all, e.b_row_parent, e.b_full_gated, S, old_kv, kv_cap, apc, full_k, full_v, @as(u32, 0), @as(u32, 0) },
++                .{ 2, S, 1 },
++                .{ 256, 1, 1 },
++            );
++        }
++        encQmmPrefill(e, enc_p.*.?, ec, e.b_full_gated, 0, &lb.full_o_proj, e.b_branch, S);
++        mtl.dmlx_mtl_enc_barrier(enc_p.*);
++    }
++
++    const next_h_attn = e.b_h[h_ping_p.*];
++    h_ping_p.* ^= 1;
++    encodeQ4HcCombineRmsnorm(e, enc_p.*.?, ec, cur_h_p.*, 0, 0, lb.mlp_hc.hc_norm, next_h_attn, S);
++    cur_h_p.* = next_h_attn;
++
++    encHcFromNormed(e, enc_p.*.?, ec, &lb.mlp_hc, S);
++    var dummy_p: f64 = 0;
++    return encodeQ4MoeSublayer(e, cb_p, enc_p, ec, lb, cur_h_p, h_ping_p, next_w, S, false, false, 0, 0, false, &dummy_p, &dummy_p, &dummy_p);
++}
++
++/// Lossless speculative tree verification for Zero-LoRA `T=2` (56-layer) looped Qwen4 (`Loop-DFlash2`).
++/// Reads both Pass-0 (`states`) and Pass-1 (`loop_states`) read-only via ReplaySSM buffers and captures
++/// DFlash2 hidden-state taps strictly from Core Pass 1 (`L19, L23, L27`) and Coda (`L31, L35`).
++pub export fn qwen4_native_verify_tree_loop(
++    eng: ?*Qwen4NativeEngine,
++    inp_opt: ?*const Qwen4VerifyInputs,
++    p1_gdn_opt: ?[*]const Qwen4GdnStateView,
++    p1_full_opt: ?[*]const Qwen4FullStateView,
++    out_opt: ?*Qwen4VerifyOutputs,
++) callconv(.c) i32 {
++    const e = fromHandle(eng) orelse return -1;
++    const inp = inp_opt orelse return -1;
++    const p1_gdn = p1_gdn_opt orelse return -1;
++    const p1_full = p1_full_opt orelse return -1;
++    const out = out_opt orelse return -1;
++    if (!e.loop_bridge.attached or e.num_layers != 40 or e.start_layer != 0) return -1;
++    if (inp.L < 2 or inp.L > @as(i32, Q4_MAX_L) or inp.dfs_len < 1 or inp.dfs_len > 64) return -1;
++    const S: u32 = @intCast(inp.L);
++    const Su: usize = @intCast(S);
++    const skip_argmax = inp.skip_argmax != 0;
++
++    flushPendingVerify(e);
++    waitPendingCommit(e);
++    flushDeferredGdnSsm(e, null, true);
++    e.pending_sample_commit = 0;
++    e.last_gpu_committed = 0;
++
++    const dev = e.dev.?;
++    if (!ensureLoopSpecScratch(e, dev)) return -1;
++    const ng: usize = @intCast(e.num_gdn);
++    const nf: usize = @intCast(e.num_full);
++
++    const emb_dst = vc.bufBytes(e.b_embed_in);
++    const ple_dst = vc.bufBytes(e.b_ple_emb_in);
++    const pa_dst = vc.bufPtr(i32, e.b_ple_anc);
++    const ca_dst = vc.bufPtr(i32, e.b_conv_anc);
++    const dt_dst = vc.bufPtr(i32, e.b_dfs_tape);
++    const rope_dst = vc.bufPtr(f32, e.b_rope_cs);
++    const rp_dst = vc.bufPtr(i32, e.b_row_parent);
++
++    const emb_src: [*]const u8 = @ptrCast(inp.embed_bf16.?);
++    @memcpy(emb_dst[0 .. Su * 2048 * 2], emb_src[0 .. Su * 2048 * 2]);
++    if (inp.ple_prep_cb == null) {
++        const ple_src: [*]const u8 = @ptrCast(inp.ple_emb_bf16.?);
++        @memcpy(ple_dst[0 .. Su * 2048 * 2], ple_src[0 .. Su * 2048 * 2]);
++        @memcpy(pa_dst[0 .. Su * 4], inp.ple_anc.?[0 .. Su * 4]);
++    }
++    @memcpy(ca_dst[0 .. Su * 4], inp.conv_anc[0 .. Su * 4]);
++    @memcpy(dt_dst[0..@intCast(inp.dfs_len)], inp.dfs_tape[0..@intCast(inp.dfs_len)]);
++    e.rope_cache.fillPacked(rope_dst, inp.positions[0..Su]);
++    @memcpy(rp_dst[0..Su], inp.row_parent[0..Su]);
++
++    var is_chain = (inp.dfs_len == inp.L);
++    if (is_chain) {
++        for (0..Su) |ci| {
++            if (inp.dfs_tape[ci] != @as(i32, @intCast(ci))) {
++                is_chain = false;
++                break;
++            }
++        }
++    }
++
++    var sw: Q4SlotWrapBufs = .{};
++    const inp_arr = [1]Qwen4VerifyInputs{inp.*};
++    if (!wrapQ4SlotStates(e, dev, &inp_arr, 1, ng, nf, false, &sw)) return -1;
++
++    // Wrap Pass-1 dedicated core states (`12` GDN + `4` FullAttn).
++    const p1_conv_base = p1_gdn[0].conv_state_ptr orelse return -1;
++    const p1_conv_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_state_ptr orelse return -1;
++    if (@intFromPtr(p1_conv_last) < @intFromPtr(p1_conv_base)) return -1;
++    const p1_conv_total = (@intFromPtr(p1_conv_last) - @intFromPtr(p1_conv_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_nbytes;
++    const p1_conv_slab = e.cache_loop_conv_slab.wrap(dev, p1_conv_base, p1_conv_total);
++    if (p1_conv_slab.buf == null) return -1;
++
++    const p1_ssm_base = p1_gdn[0].ssm_state_ptr orelse return -1;
++    const p1_ssm_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_state_ptr orelse return -1;
++    if (@intFromPtr(p1_ssm_last) < @intFromPtr(p1_ssm_base)) return -1;
++    const p1_ssm_total = (@intFromPtr(p1_ssm_last) - @intFromPtr(p1_ssm_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_nbytes;
++    const p1_ssm_slab = e.cache_loop_ssm_slab.wrap(dev, p1_ssm_base, p1_ssm_total);
++    if (p1_ssm_slab.buf == null) return -1;
++
++    var p1_gdn_conv: [Q4_LOOP_CORE_GDN]vc.BufSlice = undefined;
++    var p1_gdn_ssm: [Q4_LOOP_CORE_GDN]vc.BufSlice = undefined;
++    for (0..Q4_LOOP_CORE_GDN) |i| {
++        p1_gdn_conv[i] = vc.subSliceFromBase(p1_conv_slab, p1_conv_base, p1_gdn[i].conv_state_ptr);
++        p1_gdn_ssm[i] = vc.subSliceFromBase(p1_ssm_slab, p1_ssm_base, p1_gdn[i].ssm_state_ptr);
++        if (p1_gdn_conv[i].buf == null or p1_gdn_ssm[i].buf == null) return -1;
++    }
++
++    const is_kvlast = (p1_full[0].k_slab_ptr == inp.full_states[3].k_slab_ptr);
++    var p1_full_k: [Q4_LOOP_CORE_FULL]vc.BufSlice = undefined;
++    var p1_full_v: [Q4_LOOP_CORE_FULL]vc.BufSlice = undefined;
++    if (is_kvlast) {
++        for (0..Q4_LOOP_CORE_FULL) |i| {
++            p1_full_k[i] = sw.full_k[0][3 + i];
++            p1_full_v[i] = sw.full_v[0][3 + i];
++        }
++    } else {
++        for (0..Q4_LOOP_CORE_FULL) |i| {
++            const fs = &p1_full[i];
++            p1_full_k[i] = e.cache_loop_full_k[i].wrapEpoch(dev, fs.k_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            p1_full_v[i] = e.cache_loop_full_v[i].wrapEpoch(dev, fs.v_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            if (p1_full_k[i].buf == null or p1_full_v[i].buf == null) return -1;
++        }
++    }
++
++    var ple_pending = false;
++    defer if (ple_pending) {
++        _ = e.ple_worker.wait();
++    };
++    const ro_one = [1]u32{0};
++    const s_one = [1]u32{S};
++    if (inp.ple_prep_cb != null and !submitQ4PleJobs(e, &inp_arr, 1, &ro_one, S, true, ple_dst, pa_dst, &ple_pending)) return -1;
++
++    const t0 = vc.nowMs();
++    var cb: ?*anyopaque = mtl.dmlx_mtl_cmdbuf_create(e.queue, 1) orelse return -1;
++    defer shim.release(&cb);
++    var enc: ?*anyopaque = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++    defer {
++        if (enc) |en| {
++            mtl.dmlx_mtl_enc_end(en);
++            mtl.dmlx_mtl_release(en);
++            enc = null;
++        }
++    }
++    var ec = shim.EncoderCache{};
++    var cur_h = e.b_h[0];
++    var h_ping: usize = 1;
++    var gi: usize = 0;
++    var fi: usize = 0;
++    const dummy_fs = Qwen4FullStateView{ .old_kv_len = 0 };
++    const dummy_rp = Q4GdnReplay{};
++    const n_vec4: u32 = S * 2048;
++    const dfs_u: u32 = @intCast(inp.dfs_len);
++    const want_taps = (e.tap_count > 0 and e.b_tap_out != null);
++
++    encodeQ4TileEmbed(e, enc.?, &ec, cur_h, S);
++
++    // 1. Prelude: L0..L11
++    var li: i32 = 0;
++    while (li < Q4_LOOP_CORE_START) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        if (li == e.ple_layer) {
++            if (ple_pending) {
++                ple_pending = false;
++                if (e.ple_worker.wait() != 0) {
++                    mtl.dmlx_mtl_enc_end(enc);
++                    shim.release(&enc);
++                    q4DrainQueue(e);
++                    return -1;
++                }
++                mtl.dmlx_mtl_enc_end(enc);
++                shim.release(&enc);
++                mtl.dmlx_mtl_cmdbuf_commit(cb);
++                shim.release(&cb);
++                cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 1) orelse return -1;
++                enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse return -1;
++                ec.reset();
++            }
++            encodeQ4PleSublayer(e, enc.?, &ec, &cur_h, &h_ping, lb, sw.ple_conv[0..1], vc.bo(e.b_conv_replay_slab, ng * Q4_MAX_L * 12352 * 2), &ro_one, &s_one, S, false);
++        }
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const rp = if (lb.is_full == 0) &e.gdn_replay[gi] else &dummy_rp;
++        const gdn_off = if (lb.is_full == 0) gi * Q4_MAX_L * 12352 * 2 else 0;
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopVerifyLayer(e, &cb, &enc, &ec, lb, li, false, &cur_h, &h_ping, g_conv, g_ssm, e.b_conv_replay_slab, gdn_off, rp, f_k, f_v, f_fs, rk, next_w, S, is_chain, dfs_u) != 0) {
++            return -1;
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    vc.CmdEncoder.init(enc.?, &ec).runTgB(e.p_loop_copy_bf16, .{ cur_h, e.b_loop_anchor, n_vec4 }, .{ (n_vec4 + 255) / 256, 1, 1 }, .{ 256, 1, 1 });
++
++    // 2. Core Pass 0: L12..L27 (Pass-0 states `gi=9..20`, `fi=3..6`)
++    li = Q4_LOOP_CORE_START;
++    while (li < Q4_LOOP_CORE_END) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const rp = if (lb.is_full == 0) &e.gdn_replay[gi] else &dummy_rp;
++        const gdn_off = if (lb.is_full == 0) gi * Q4_MAX_L * 12352 * 2 else 0;
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopVerifyLayer(e, &cb, &enc, &ec, lb, li, false, &cur_h, &h_ping, g_conv, g_ssm, e.b_conv_replay_slab, gdn_off, rp, f_k, f_v, f_fs, rk, next_w, S, is_chain, dfs_u) != 0) {
++            return -1;
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    // Save Core Pass-0 exit (`s0`) + HCWorkspaceEntry -> L12 input (`cur_h` + `b_normed`).
++    {
++        const ce = vc.CmdEncoder.init(enc.?, &ec);
++        const br = &e.loop_bridge;
++        ce.runTgB(e.p_loop_copy_bf16, .{ cur_h, e.b_loop_s0, n_vec4 }, .{ (n_vec4 + 255) / 256, 1, 1 }, .{ 256, 1, 1 });
++        ce.runTgB(e.p_loop_entry_norm_cat, .{ e.b_loop_s0, e.b_loop_anchor, br.entry_norm_s, br.entry_norm_a, e.b_loop_cat, S, e.rms_eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++        ce.runTgB(e.p_loop_f32_gemm_down, .{ e.b_loop_cat, br.entry_a, e.b_loop_mid, S, @as(u32, 16384) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++        const next_h = e.b_h[h_ping];
++        h_ping ^= 1;
++        ce.runTgB(
++            e.p_loop_entry_up_mix,
++            .{ e.b_loop_cat, e.b_loop_anchor, e.b_loop_mid, br.entry_b_t, br.entry_gs_tanh, br.entry_gm_tanh, e.layers[Q4_LOOP_CORE_START].attn_hc.hc_norm, next_h, e.b_normed, S, e.rms_eps },
++            .{ 1, 4, S },
++            .{ 256, 1, 1 },
++        );
++        cur_h = next_h;
++    }
++
++    // 3. Core Pass 1: L12..L27 (Pass-1 states + 4x HCCrossPassMixer + DFlash2 taps at L19, L23, L27)
++    var p1_gi: usize = 0;
++    var p1_fi: usize = 0;
++    li = Q4_LOOP_CORE_START;
++    while (li < Q4_LOOP_CORE_END) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        if (lb.is_full != 0) {
++            const mx = &e.loop_bridge.mixers[p1_fi];
++            const ce = vc.CmdEncoder.init(enc.?, &ec);
++            ce.runTgB(e.p_loop_cross_norm, .{ e.b_loop_s0, mx.norm_w, e.b_loop_cat, S, e.rms_eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            ce.runTgB(e.p_loop_f32_gemm_down, .{ e.b_loop_cat, mx.mix_a, e.b_loop_mid, S, @as(u32, 8192) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++            const next_h = e.b_h[h_ping];
++            h_ping ^= 1;
++            ce.runTgB(
++                e.p_loop_cross_up_mix,
++                .{ cur_h, e.b_loop_mid, mx.mix_b_t, mx.gamma_tanh, mx.one_plus_dk_tanh, lb.attn_hc.hc_norm, next_h, e.b_normed, S, e.rms_eps },
++                .{ 1, 4, S },
++                .{ 256, 1, 1 },
++            );
++            cur_h = next_h;
++        }
++        const next_w = e.layers[@intCast(li + 1)].attn_hc.hc_norm;
++        const g_conv = if (lb.is_full == 0) p1_gdn_conv[p1_gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) p1_gdn_ssm[p1_gi] else vc.BufSlice{};
++        const rp = if (lb.is_full == 0) &e.loop_gdn_replay[p1_gi] else &dummy_rp;
++        const gdn_off = if (lb.is_full == 0) p1_gi * Q4_MAX_L * 12352 * 2 else 0;
++        const f_k = if (lb.is_full != 0) p1_full_k[p1_fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) p1_full_v[p1_fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) (if (is_kvlast) &inp.full_states[3 + p1_fi] else &p1_full[p1_fi]) else &dummy_fs;
++        const rk = if (lb.is_full != 0) (if (is_kvlast) e.full_raw_k[3 + p1_fi] else e.b_loop_raw_k[p1_fi]) else null;
++        if (encodeQ4LoopVerifyLayer(e, &cb, &enc, &ec, lb, li, want_taps, &cur_h, &h_ping, g_conv, g_ssm, e.b_loop_conv_replay_slab, gdn_off, rp, f_k, f_v, f_fs, rk, next_w, S, is_chain, dfs_u) != 0) {
++            return -1;
++        }
++        if (lb.is_full == 0) p1_gi += 1 else p1_fi += 1;
++    }
++
++    // 4. Coda: L28..L39 (Pass-0 states `gi=21..29`, `fi=7..9` + DFlash2 taps at L31, L35)
++    li = Q4_LOOP_CORE_END;
++    while (li < e.num_layers) : (li += 1) {
++        const lb = &e.layers[@intCast(li)];
++        const next_w = if (li + 1 < e.num_layers) e.layers[@intCast(li + 1)].attn_hc.hc_norm else e.final_mixer.hc_norm;
++        const g_conv = if (lb.is_full == 0) sw.gdn_conv[0][gi] else vc.BufSlice{};
++        const g_ssm = if (lb.is_full == 0) sw.gdn_ssm[0][gi] else vc.BufSlice{};
++        const rp = if (lb.is_full == 0) &e.gdn_replay[gi] else &dummy_rp;
++        const gdn_off = if (lb.is_full == 0) gi * Q4_MAX_L * 12352 * 2 else 0;
++        const f_k = if (lb.is_full != 0) sw.full_k[0][fi] else vc.BufSlice{};
++        const f_v = if (lb.is_full != 0) sw.full_v[0][fi] else vc.BufSlice{};
++        const f_fs: *const Qwen4FullStateView = if (lb.is_full != 0) &inp.full_states[fi] else &dummy_fs;
++        const rk = if (lb.is_full != 0) e.full_raw_k[fi] else null;
++        if (encodeQ4LoopVerifyLayer(e, &cb, &enc, &ec, lb, li, want_taps, &cur_h, &h_ping, g_conv, g_ssm, e.b_conv_replay_slab, gdn_off, rp, f_k, f_v, f_fs, rk, next_w, S, is_chain, dfs_u) != 0) {
++            return -1;
++        }
++        if (lb.is_full == 0) gi += 1 else fi += 1;
++    }
++
++    encHcFromNormed(e, enc.?, &ec, &e.final_mixer, S);
++    if (want_taps) encodeQ4CopyTaps(e, enc.?, &ec, e.num_layers, S);
++
++    if (!skip_argmax) {
++        encodeQ4LmArgmax(e, enc.?, &ec, e.b_mixed, 0, S);
++    }
++
++    if (ple_pending) {
++        ple_pending = false;
++        if (e.ple_worker.wait() != 0) return -1;
++    }
++
++    if (skip_argmax) {
++        e.pending_cb = cb;
++        e.pending_enc = enc;
++        cb = null;
++        enc = null;
++    } else {
++        mtl.dmlx_mtl_enc_end(enc);
++        shim.release(&enc);
++        if (mtl.dmlx_mtl_cmdbuf_commit_and_wait(cb, "qwen4_verify_tree_loop_t2") != 0) return -1;
++    }
++
++    out.gpu_ms = vc.nowMs() - t0;
++    e.gdn_replay_bank = 0;
++    out.tap_bf16 = if (want_taps) mtl.dmlx_mtl_buf_contents(e.b_tap_out) else null;
++    out.final_normed_bf16 = mtl.dmlx_mtl_buf_contents(e.b_mixed);
++    for (0..nf) |i| {
++        out.full_raw_k[i] = mtl.dmlx_mtl_buf_contents(e.full_raw_k[i]);
++        out.qsa_btopk[i] = 0;
++        out.qsa_top_b[i] = null;
++    }
++    if (!skip_argmax) {
++        @memcpy(out.argmax_ids[0..Su], vc.bufConstPtr(i32, e.b_argmax_ids)[0..Su]);
++    }
++    out.gpu_committed = 0;
++    out.acc_len = 0;
++    return 0;
++}
++
++/// Async ReplaySSM + Conv + KV-compact commit for BOTH Pass-0 (`30` GDN + `10` KV + PLE)
++/// and Pass-1 (`12` GDN + `4` KV) states along `accepted_path[0..acc_len]` in ONE Metal CB.
++pub export fn qwen4_native_commit_tree_loop(
++    eng: ?*Qwen4NativeEngine,
++    accepted_path_opt: ?[*]const i32,
++    acc_len: i32,
++    ple_conv_state_ptr: ?*anyopaque,
++    ple_conv_nbytes: usize,
++    gdn_states_opt: ?[*]const Qwen4GdnStateView,
++    full_states_opt: ?[*]const Qwen4FullStateView,
++    p1_gdn_opt: ?[*]const Qwen4GdnStateView,
++    p1_full_opt: ?[*]const Qwen4FullStateView,
++) callconv(.c) i32 {
++    const e = fromHandle(eng) orelse return -1;
++    const ap = accepted_path_opt orelse return -1;
++    const gdn_states = gdn_states_opt orelse return -1;
++    const full_states = full_states_opt orelse return -1;
++    const p1_gdn = p1_gdn_opt orelse return -1;
++    const p1_full = p1_full_opt orelse return -1;
++    if (acc_len <= 0 or acc_len > @as(i32, Q4_MAX_L)) return -1;
++
++    waitPendingCommit(e);
++    flushDeferredGdnSsm(e, null, true);
++
++    const dev = e.dev.?;
++    const ng: usize = @intCast(e.num_gdn);
++    const nf: usize = @intCast(e.num_full);
++    const al_u: u32 = @intCast(acc_len);
++
++    var is_seq = true;
++    for (0..@intCast(acc_len)) |j| {
++        if (ap[j] != @as(i32, @intCast(j))) {
++            is_seq = false;
++            break;
++        }
++    }
++
++    // Wrap Pass-0 conv + SSM + FullAttn slabs.
++    const main_conv_slab = wrapQ4ConvSlab(e, dev, 0, gdn_states, ng, ple_conv_state_ptr, ple_conv_nbytes);
++    if (main_conv_slab.buf == null) return -1;
++    const main_ssm_base = gdn_states[0].ssm_state_ptr orelse return -1;
++    const main_ssm_last = gdn_states[ng - 1].ssm_state_ptr orelse return -1;
++    if (@intFromPtr(main_ssm_last) < @intFromPtr(main_ssm_base)) return -1;
++    const main_ssm_total = (@intFromPtr(main_ssm_last) - @intFromPtr(main_ssm_base)) + gdn_states[ng - 1].ssm_nbytes;
++    const main_ssm_slab = e.cache_ssm_slab_slot[0].wrap(dev, main_ssm_base, main_ssm_total);
++    if (main_ssm_slab.buf == null) return -1;
++
++    // Wrap Pass-1 conv + SSM slabs.
++    const p1_conv_base = p1_gdn[0].conv_state_ptr orelse return -1;
++    const p1_conv_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_state_ptr orelse return -1;
++    if (@intFromPtr(p1_conv_last) < @intFromPtr(p1_conv_base)) return -1;
++    const p1_conv_total = (@intFromPtr(p1_conv_last) - @intFromPtr(p1_conv_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].conv_nbytes;
++    const p1_conv_slab = e.cache_loop_conv_slab.wrap(dev, p1_conv_base, p1_conv_total);
++    if (p1_conv_slab.buf == null) return -1;
++
++    const p1_ssm_base = p1_gdn[0].ssm_state_ptr orelse return -1;
++    const p1_ssm_last = p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_state_ptr orelse return -1;
++    if (@intFromPtr(p1_ssm_last) < @intFromPtr(p1_ssm_base)) return -1;
++    const p1_ssm_total = (@intFromPtr(p1_ssm_last) - @intFromPtr(p1_ssm_base)) + p1_gdn[Q4_LOOP_CORE_GDN - 1].ssm_nbytes;
++    const p1_ssm_slab = e.cache_loop_ssm_slab.wrap(dev, p1_ssm_base, p1_ssm_total);
++    if (p1_ssm_slab.buf == null) return -1;
++
++    const is_kvlast = (p1_full[0].k_slab_ptr == full_states[3].k_slab_ptr);
++    var main_fk: [Q4_MAX_FULL]vc.BufSlice = .{vc.BufSlice{}} ** Q4_MAX_FULL;
++    var main_fv: [Q4_MAX_FULL]vc.BufSlice = .{vc.BufSlice{}} ** Q4_MAX_FULL;
++    var p1_fk: [Q4_LOOP_CORE_FULL]vc.BufSlice = .{vc.BufSlice{}} ** Q4_LOOP_CORE_FULL;
++    var p1_fv: [Q4_LOOP_CORE_FULL]vc.BufSlice = .{vc.BufSlice{}} ** Q4_LOOP_CORE_FULL;
++    if (!is_seq) {
++        for (0..nf) |fi_v| {
++            const fs = &full_states[fi_v];
++            main_fk[fi_v] = e.cache_full_k_slot[0][fi_v].wrapEpoch(dev, fs.k_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            main_fv[fi_v] = e.cache_full_v_slot[0][fi_v].wrapEpoch(dev, fs.v_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++            if (main_fk[fi_v].buf == null or main_fv[fi_v].buf == null) return -1;
++        }
++        if (!is_kvlast) {
++            for (0..Q4_LOOP_CORE_FULL) |fi_v| {
++                const fs = &p1_full[fi_v];
++                p1_fk[fi_v] = e.cache_loop_full_k[fi_v].wrapEpoch(dev, fs.k_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++                p1_fv[fi_v] = e.cache_loop_full_v[fi_v].wrapEpoch(dev, fs.v_slab_ptr, fs.slab_nbytes, fs.state_epoch);
++                if (p1_fk[fi_v].buf == null or p1_fv[fi_v].buf == null) return -1;
++            }
++        }
++    }
++
++    const ap_buf = vc.bufPtr(i32, e.b_acc_path);
++    @memcpy(ap_buf[0..@intCast(acc_len)], ap[0..@intCast(acc_len)]);
++
++    const cb = mtl.dmlx_mtl_cmdbuf_create(e.queue, 0) orelse return -1;
++    const enc = mtl.dmlx_mtl_enc_compute(cb, 1) orelse {
++        mtl.dmlx_mtl_release(cb);
++        return -1;
++    };
++    var ec = shim.EncoderCache{};
++
++    // 1. Commit Pass-0 (`ng + 1` conv incl. PLE) & Pass-1 (`12` conv) states.
++    vc.encodeCommitConvBatch(enc, &ec, e.p_commit_conv_batch, main_conv_slab, e.b_conv_replay_slab, vc.bo(e.b_acc_path, 0), e.b_conv_commit_descs, 8192, @intCast(ng + 1), 0, al_u, null);
++    vc.encodeCommitConvBatch(enc, &ec, e.p_commit_conv_batch, p1_conv_slab, e.b_loop_conv_replay_slab, vc.bo(e.b_acc_path, 0), e.b_loop_conv_commit_descs, 8192, Q4_LOOP_CORE_GDN, 0, al_u, null);
++
++    // 2. ReplaySSM commit for all `30` Pass-0 + `12` Pass-1 GDN SSM states.
++    var dispatches: [64]shim.Dispatch = undefined;
++    var n_disp: usize = 0;
++    for (0..ng) |gi_c| {
++        const rp = &e.gdn_replay[gi_c];
++        const ssm = vc.subSliceFromBase(main_ssm_slab, main_ssm_base, gdn_states[gi_c].ssm_state_ptr);
++        if (ssm.buf == null) continue;
++        var d = shim.Dispatch{ .pso = e.p_gdn_commit_ssm_bg, .grid = .{ 1, 32, 32 }, .tg = .{ 32, 4, 1 } };
++        d.setBuf(0, rp.k[0], 0);
++        d.setBuf(1, rp.v[0], 0);
++        d.setBuf(2, rp.bg[0], 0);
++        d.setBuf(3, ssm.buf, ssm.offset);
++        d.setBuf(4, e.b_acc_path, 0);
++        d.setBytes(5, &al_u);
++        if ((gi_c & 3) == 3) d.barrier_after = 1;
++        dispatches[n_disp] = d;
++        n_disp += 1;
++    }
++    for (0..Q4_LOOP_CORE_GDN) |p1_c| {
++        const rp = &e.loop_gdn_replay[p1_c];
++        const ssm = vc.subSliceFromBase(p1_ssm_slab, p1_ssm_base, p1_gdn[p1_c].ssm_state_ptr);
++        if (ssm.buf == null) continue;
++        var d = shim.Dispatch{ .pso = e.p_gdn_commit_ssm_bg, .grid = .{ 1, 32, 32 }, .tg = .{ 32, 4, 1 } };
++        d.setBuf(0, rp.k[0], 0);
++        d.setBuf(1, rp.v[0], 0);
++        d.setBuf(2, rp.bg[0], 0);
++        d.setBuf(3, ssm.buf, ssm.offset);
++        d.setBuf(4, e.b_acc_path, 0);
++        d.setBytes(5, &al_u);
++        if ((p1_c & 3) == 3) d.barrier_after = 1;
++        dispatches[n_disp] = d;
++        n_disp += 1;
++    }
++    if (n_disp > 0) {
++        shim.dispatchBatch(enc, dispatches[0..n_disp]);
++        ec.reset();
++    }
++
++    // 3. Compact KV slabs along accepted tree path when non-sequential (`!is_seq`).
++    if (!is_seq) {
++        const ce_kv = vc.CmdEncoder.init(enc, &ec);
++        for (0..nf) |fi_v| {
++            const fs = &full_states[fi_v];
++            ce_kv.runTg(e.p_kv_compact, .{ main_fk[fi_v], main_fv[fi_v], vc.bo(e.b_acc_path, 0), @as(u32, @intCast(fs.old_kv_len - fs.prefix_len)), @as(u32, @intCast(fs.kv_cap)), al_u }, .{ 2, 1, 1 }, .{ 256, 1, 1 });
++        }
++        if (!is_kvlast) {
++            for (0..Q4_LOOP_CORE_FULL) |fi_v| {
++                const fs = &p1_full[fi_v];
++                ce_kv.runTg(e.p_kv_compact, .{ p1_fk[fi_v], p1_fv[fi_v], vc.bo(e.b_acc_path, 0), @as(u32, @intCast(fs.old_kv_len - fs.prefix_len)), @as(u32, @intCast(fs.kv_cap)), al_u }, .{ 2, 1, 1 }, .{ 256, 1, 1 });
++            }
++        }
++    }
++
++    mtl.dmlx_mtl_enc_end(enc);
++    mtl.dmlx_mtl_release(enc);
++    mtl.dmlx_mtl_cmdbuf_commit(cb);
++    e.pending_commit_cb = cb;
++    return 0;
++}
++
+ test "Qwen4 GPU QSA >64K 2-level Super-Box needle recall and Paged HQ8 SDPA parity" {
+     const dev = mtl.dmlx_mtl_create_default_device() orelse return error.SkipZigTest;
+     defer mtl.dmlx_mtl_release(dev);
+@@ -4840,3 +6055,262 @@ test "Qwen4 GPU RoPE and QSA kernels match f64 host reference at 1M token positi
+         try std.testing.expectApproxEqAbs(exp, got, 2e-2);
+     }
+ }
++
++test "Qwen4 DSE v4 loop bridge Metal kernels match exact FP32 CPU reference for S=1 and S=13" {
++    const dev = mtl.dmlx_mtl_create_default_device() orelse return error.SkipZigTest;
++    defer mtl.dmlx_mtl_release(dev);
++    const queue = mtl.dmlx_mtl_create_queue(dev) orelse return error.MetalAlloc;
++    defer mtl.dmlx_mtl_release(queue);
++
++    const lib = compileQ4VerifyLib(dev, "q4_loop_bridge_test") orelse return error.MetalLibraryCompileFailed;
++    defer mtl.dmlx_mtl_release(lib);
++
++    const p_copy = shim.makePso(dev, lib, "q4_loop_copy_bf16", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_copy);
++    const p_entry_norm = shim.makePso(dev, lib, "q4_loop_entry_norm_cat", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_entry_norm);
++    const p_cross_norm = shim.makePso(dev, lib, "q4_loop_cross_norm", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_cross_norm);
++    const p_down = shim.makePso(dev, lib, "q4_loop_f32_gemm_down", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_down);
++    const p_entry_up = shim.makePso(dev, lib, "q4_loop_entry_up_mix", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_entry_up);
++    const p_cross_up = shim.makePso(dev, lib, "q4_loop_cross_up_mix", "t") orelse return error.PsoFailed;
++    defer mtl.dmlx_mtl_release(p_cross_up);
++
++    const alloc = std.testing.allocator;
++    const HC: usize = 8192;
++    const R: usize = 128;
++    const eps: f32 = 1e-6;
++    var prng = std.Random.DefaultPrng.init(0xD5E4_2026);
++    const rnd = prng.random();
++
++    const b_norm_s = shim.allocBuf(dev, HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_norm_s);
++    const b_norm_a = shim.allocBuf(dev, HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_norm_a);
++    const b_entry_a = shim.allocBuf(dev, R * HC * 2 * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_entry_a);
++    const b_entry_bt = shim.allocBuf(dev, R * HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_entry_bt);
++    const b_gs = shim.allocBuf(dev, HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_gs);
++    const b_gm = shim.allocBuf(dev, HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_gm);
++    const b_mix_a = shim.allocBuf(dev, R * HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_mix_a);
++    const b_mix_bt = shim.allocBuf(dev, R * HC * 4, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_mix_bt);
++    const b_next_w = shim.allocBuf(dev, HC * 2, false) orelse return error.OutOfMemory;
++    defer mtl.dmlx_mtl_release(b_next_w);
++
++    const ns_w = vc.bufPtr(f32, b_norm_s);
++    const na_w = vc.bufPtr(f32, b_norm_a);
++    const ea_w = vc.bufPtr(f32, b_entry_a);
++    const ebt_w = vc.bufPtr(f32, b_entry_bt);
++    const gs_w = vc.bufPtr(f32, b_gs);
++    const gm_w = vc.bufPtr(f32, b_gm);
++    const ma_w = vc.bufPtr(f32, b_mix_a);
++    const mbt_w = vc.bufPtr(f32, b_mix_bt);
++    const nw_bf16 = vc.bufPtr(u16, b_next_w);
++
++    for (0..HC) |d| {
++        ns_w[d] = 0.8 + 0.4 * rnd.float(f32);
++        na_w[d] = 0.7 + 0.5 * rnd.float(f32);
++        gs_w[d] = std.math.tanh((rnd.float(f32) - 0.5) * 1.4);
++        gm_w[d] = std.math.tanh((rnd.float(f32) - 0.5) * 1.2);
++        nw_bf16[d] = vc.f32ToBf16(0.9 + 0.2 * rnd.float(f32));
++    }
++    for (0..R * HC * 2) |i| ea_w[i] = (rnd.float(f32) - 0.5) * 0.04;
++    for (0..R * HC) |i| {
++        ebt_w[i] = (rnd.float(f32) - 0.5) * 0.08;
++        ma_w[i] = (rnd.float(f32) - 0.5) * 0.05;
++        mbt_w[i] = (rnd.float(f32) - 0.5) * 0.08;
++    }
++
++    for ([_]u32{ 1, 13 }) |S| {
++        const Su: usize = @intCast(S);
++        const b_s0_src = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_s0_src);
++        const b_s0 = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_s0);
++        const b_anc = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_anc);
++        const b_cat = shim.allocBuf(dev, Su * HC * 2 * 4, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_cat);
++        const b_mid = shim.allocBuf(dev, Su * R * 4, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_mid);
++        const b_hout = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_hout);
++        const b_nout = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_nout);
++        const b_hout2 = shim.allocBuf(dev, Su * HC * 2, false) orelse return error.OutOfMemory;
++        defer mtl.dmlx_mtl_release(b_hout2);
++
++        const s0_src_p = vc.bufPtr(u16, b_s0_src);
++        const anc_p = vc.bufPtr(u16, b_anc);
++        for (0..Su * HC) |i| {
++            s0_src_p[i] = vc.f32ToBf16((rnd.float(f32) - 0.5) * 3.0);
++            anc_p[i] = vc.f32ToBf16((rnd.float(f32) - 0.5) * 2.5);
++        }
++
++        // Run GPU Entry pipeline: copy -> entry_norm_cat -> f32_gemm_down(16384) -> entry_up_mix
++        {
++            const cb = mtl.dmlx_mtl_cmdbuf_create(queue, 0) orelse return error.MetalAlloc;
++            defer mtl.dmlx_mtl_release(cb);
++            const enc = mtl.dmlx_mtl_enc_compute(cb, 0) orelse return error.MetalAlloc;
++            defer mtl.dmlx_mtl_release(enc);
++            var ec = shim.EncoderCache{};
++            const ce = vc.CmdEncoder.init(enc, &ec);
++            const n_vec4: u32 = S * 2048;
++            ce.runTg(p_copy, .{ b_s0_src, b_s0, n_vec4 }, .{ (n_vec4 + 255) / 256, 1, 1 }, .{ 256, 1, 1 });
++            ce.runTg(p_entry_norm, .{ b_s0, b_anc, b_norm_s, b_norm_a, b_cat, S, eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            ce.runTg(p_down, .{ b_cat, b_entry_a, b_mid, S, @as(u32, 16384) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++            ce.runTg(p_entry_up, .{ b_cat, b_anc, b_mid, b_entry_bt, b_gs, b_gm, b_next_w, b_hout, b_nout, S, eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            mtl.dmlx_mtl_enc_end(enc);
++            try std.testing.expectEqual(@as(c_int, 0), mtl.dmlx_mtl_cmdbuf_commit_and_wait(cb, "q4_loop_entry_t"));
++        }
++
++        // Exact CPU FP32 reference for row 0 and last row (S - 1).
++        const check_rows = [_]usize{ 0, Su - 1 };
++        const cpu_ns = try alloc.alloc(f32, HC);
++        defer alloc.free(cpu_ns);
++        const cpu_na = try alloc.alloc(f32, HC);
++        defer alloc.free(cpu_na);
++        const cpu_delta = try alloc.alloc(f32, HC);
++        defer alloc.free(cpu_delta);
++        const cpu_ho = try alloc.alloc(f32, HC);
++        defer alloc.free(cpu_ho);
++        const gpu_ho = vc.bufConstPtr(u16, b_hout);
++        const gpu_no = vc.bufConstPtr(u16, b_nout);
++
++        for (check_rows) |row| {
++            var rms_a: [4]f32 = undefined;
++            var rms_ns: [4]f32 = undefined;
++            for (0..4) |g| {
++                var ss_s: f64 = 0;
++                var ss_a: f64 = 0;
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const sv = vc.bf16ToF32(s0_src_p[row * HC + idx]);
++                    const av = vc.bf16ToF32(anc_p[row * HC + idx]);
++                    ss_s += @as(f64, sv) * sv;
++                    ss_a += @as(f64, av) * av;
++                }
++                const inv_s: f32 = @floatCast(1.0 / @sqrt(ss_s / 2048.0 + eps));
++                const inv_a: f32 = @floatCast(1.0 / @sqrt(ss_a / 2048.0 + eps));
++                rms_a[g] = @floatCast(@sqrt(ss_a / 2048.0 + eps));
++                var ss_ns: f64 = 0;
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const ns_v = vc.bf16ToF32(s0_src_p[row * HC + idx]) * inv_s * ns_w[idx];
++                    const na_v = vc.bf16ToF32(anc_p[row * HC + idx]) * inv_a * na_w[idx];
++                    cpu_ns[idx] = ns_v;
++                    cpu_na[idx] = na_v;
++                    ss_ns += @as(f64, ns_v) * ns_v;
++                }
++                rms_ns[g] = @floatCast(@sqrt(ss_ns / 2048.0 + eps));
++            }
++            var mid_cpu: [R]f32 = undefined;
++            for (0..R) |r| {
++                var acc: f64 = 0;
++                for (0..HC) |d| acc += @as(f64, cpu_ns[d]) * ea_w[r * HC * 2 + d];
++                for (0..HC) |d| acc += @as(f64, cpu_na[d]) * ea_w[r * HC * 2 + HC + d];
++                mid_cpu[r] = @floatCast(acc);
++            }
++            for (0..HC) |d| {
++                var acc: f64 = 0;
++                for (0..R) |r| acc += @as(f64, mid_cpu[r]) * ebt_w[r * HC + d];
++                cpu_delta[d] = @floatCast(acc);
++            }
++            for (0..4) |g| {
++                var ss_d: f64 = 0;
++                for (0..2048) |d| {
++                    const v = cpu_delta[g * 2048 + d];
++                    ss_d += @as(f64, v) * v;
++                }
++                const rms_d: f32 = @floatCast(@sqrt(ss_d / 2048.0 + eps));
++                var ss_ho: f64 = 0;
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const af = vc.bf16ToF32(anc_p[row * HC + idx]);
++                    const s_hat = cpu_ns[idx] * (rms_a[g] / rms_ns[g]);
++                    const d_sc = cpu_delta[idx] * (rms_a[g] / rms_d);
++                    const out_bf = vc.f32ToBf16(af + gs_w[idx] * (s_hat - af) + gm_w[idx] * d_sc);
++                    const got_bf = gpu_ho[row * HC + idx];
++                    try std.testing.expectApproxEqAbs(vc.bf16ToF32(out_bf), vc.bf16ToF32(got_bf), 2e-2);
++                    const hv = vc.bf16ToF32(out_bf);
++                    cpu_ho[idx] = hv;
++                    ss_ho += @as(f64, hv) * hv;
++                }
++                const inv_ho: f32 = @floatCast(1.0 / @sqrt(ss_ho / 2048.0 + eps));
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const exp_n = vc.bf16ToF32(vc.f32ToBf16(vc.bf16ToF32(vc.f32ToBf16(cpu_ho[idx] * inv_ho)) * vc.bf16ToF32(nw_bf16[idx])));
++                    const got_n = vc.bf16ToF32(gpu_no[row * HC + idx]);
++                    try std.testing.expectApproxEqAbs(exp_n, got_n, 3e-2);
++                }
++            }
++        }
++
++        // Run GPU Cross-Pass Mixer pipeline: cross_norm -> f32_gemm_down(8192) -> cross_up_mix
++        {
++            const cb = mtl.dmlx_mtl_cmdbuf_create(queue, 0) orelse return error.MetalAlloc;
++            defer mtl.dmlx_mtl_release(cb);
++            const enc = mtl.dmlx_mtl_enc_compute(cb, 0) orelse return error.MetalAlloc;
++            defer mtl.dmlx_mtl_release(enc);
++            var ec = shim.EncoderCache{};
++            const ce = vc.CmdEncoder.init(enc, &ec);
++            ce.runTg(p_cross_norm, .{ b_s0, b_norm_s, b_cat, S, eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            ce.runTg(p_down, .{ b_cat, b_mix_a, b_mid, S, @as(u32, 8192) }, .{ 128, (S + 7) / 8, 1 }, .{ 256, 1, 1 });
++            ce.runTg(p_cross_up, .{ b_hout, b_mid, b_mix_bt, b_gm, b_gs, b_next_w, b_hout2, b_nout, S, eps }, .{ 1, 4, S }, .{ 256, 1, 1 });
++            mtl.dmlx_mtl_enc_end(enc);
++            try std.testing.expectEqual(@as(c_int, 0), mtl.dmlx_mtl_cmdbuf_commit_and_wait(cb, "q4_loop_cross_t"));
++        }
++
++        const gpu_ho2 = vc.bufConstPtr(u16, b_hout2);
++        for (check_rows) |row| {
++            for (0..4) |g| {
++                var ss_s: f64 = 0;
++                for (0..2048) |d| {
++                    const sv = vc.bf16ToF32(s0_src_p[row * HC + g * 2048 + d]);
++                    ss_s += @as(f64, sv) * sv;
++                }
++                const inv_s: f32 = @floatCast(1.0 / @sqrt(ss_s / 2048.0 + eps));
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    cpu_ns[idx] = vc.bf16ToF32(s0_src_p[row * HC + idx]) * inv_s * ns_w[idx];
++                }
++            }
++            var mid_cpu: [R]f32 = undefined;
++            for (0..R) |r| {
++                var acc: f64 = 0;
++                for (0..HC) |d| acc += @as(f64, cpu_ns[d]) * ma_w[r * HC + d];
++                mid_cpu[r] = @floatCast(acc);
++            }
++            for (0..HC) |d| {
++                var acc: f64 = 0;
++                for (0..R) |r| acc += @as(f64, mid_cpu[r]) * mbt_w[r * HC + d];
++                cpu_delta[d] = @floatCast(acc);
++            }
++            for (0..4) |g| {
++                var ss_x: f64 = 0;
++                var ss_d: f64 = 0;
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const xv = vc.bf16ToF32(gpu_ho[row * HC + idx]);
++                    const dv = cpu_delta[idx];
++                    ss_x += @as(f64, xv) * xv;
++                    ss_d += @as(f64, dv) * dv;
++                }
++                const scale_d: f32 = @floatCast(@sqrt(ss_x / 2048.0 + eps) / @sqrt(ss_d / 2048.0 + eps));
++                for (0..2048) |d| {
++                    const idx = g * 2048 + d;
++                    const xv = vc.bf16ToF32(gpu_ho[row * HC + idx]);
++                    const exp_bf = vc.f32ToBf16(gs_w[idx] * xv + gm_w[idx] * (cpu_delta[idx] * scale_d));
++                    try std.testing.expectApproxEqAbs(vc.bf16ToF32(exp_bf), vc.bf16ToF32(gpu_ho2[row * HC + idx]), 2e-2);
++                }
++            }
++        }
++    }
++}
+diff --git a/src/metal_infer/shaders/qwen4_verify.metal b/src/metal_infer/shaders/qwen4_verify.metal
+index 60cdafa..6836b14 100644
+--- a/src/metal_infer/shaders/qwen4_verify.metal
++++ b/src/metal_infer/shaders/qwen4_verify.metal
+@@ -442,6 +442,258 @@ template [[host_name("q4_qmm_tile40")]] kernel void q4_qmm_tile_tpl<5, 1, true,
+     const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
+     device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
+ 
++// 3b. DSE v3.0 Mixed-Bit Q8_G64 QMV (M == 1) & MMA QMM tiles (M <= 8, <= 16, > 16 prefill)
++kernel void q8_qmv_1row(
++    const device bfloat* x [[buffer(0)]],
++    const device uchar* w [[buffer(1)]],
++    const device bfloat* sc [[buffer(2)]],
++    const device bfloat* bs [[buffer(3)]],
++    device bfloat* out [[buffer(4)]],
++    constant uint& K [[buffer(5)]],
++    constant uint& N [[buffer(6)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint sg = tid3.x >> 5u;
++    const uint lane = tid3.x & 31u;
++    const uint col_base = tgid.x * 16u + sg * 4u;
++    if (col_base >= N) return;
++
++    const uint num_groups = K >> 6u;
++    const uint g_off = lane >> 1u;
++    const uint half_in_g = lane & 1u;
++
++    const uint c0 = col_base;
++    const uint c1 = min(col_base + 1u, N - 1u);
++    const uint c2 = min(col_base + 2u, N - 1u);
++    const uint c3 = min(col_base + 3u, N - 1u);
++
++    const device uchar4* w0 = (const device uchar4*)(w + (size_t)c0 * K);
++    const device uchar4* w1 = (const device uchar4*)(w + (size_t)c1 * K);
++    const device uchar4* w2 = (const device uchar4*)(w + (size_t)c2 * K);
++    const device uchar4* w3 = (const device uchar4*)(w + (size_t)c3 * K);
++
++    const device bfloat* sc0 = sc + (size_t)c0 * num_groups;
++    const device bfloat* sc1 = sc + (size_t)c1 * num_groups;
++    const device bfloat* sc2 = sc + (size_t)c2 * num_groups;
++    const device bfloat* sc3 = sc + (size_t)c3 * num_groups;
++
++    const device bfloat* bs0 = bs + (size_t)c0 * num_groups;
++    const device bfloat* bs1 = bs + (size_t)c1 * num_groups;
++    const device bfloat* bs2 = bs + (size_t)c2 * num_groups;
++    const device bfloat* bs3 = bs + (size_t)c3 * num_groups;
++
++    float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
++    for (uint g = g_off; g < num_groups; g += 16u) {
++        const size_t wi = (size_t)g * 16u + (size_t)half_in_g * 8u;
++        const device bfloat4* xp = (const device bfloat4*)(x + (size_t)g * 64u + (size_t)half_in_g * 32u);
++        const float4 a0 = float4(xp[0]), a1 = float4(xp[1]), a2 = float4(xp[2]), a3 = float4(xp[3]);
++        const float4 a4 = float4(xp[4]), a5 = float4(xp[5]), a6 = float4(xp[6]), a7 = float4(xp[7]);
++        const float4 xs = ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
++        const float xsum = (xs.x + xs.y) + (xs.z + xs.w);
++
++        #define DSE_Q8_DOT32(WP) ( \
++            dot(float4((WP)[0]), a0) + dot(float4((WP)[1]), a1) + dot(float4((WP)[2]), a2) + dot(float4((WP)[3]), a3) + \
++            dot(float4((WP)[4]), a4) + dot(float4((WP)[5]), a5) + dot(float4((WP)[6]), a6) + dot(float4((WP)[7]), a7))
++        acc0 += float(sc0[g]) * DSE_Q8_DOT32(w0 + wi) + float(bs0[g]) * xsum;
++        acc1 += float(sc1[g]) * DSE_Q8_DOT32(w1 + wi) + float(bs1[g]) * xsum;
++        acc2 += float(sc2[g]) * DSE_Q8_DOT32(w2 + wi) + float(bs2[g]) * xsum;
++        acc3 += float(sc3[g]) * DSE_Q8_DOT32(w3 + wi) + float(bs3[g]) * xsum;
++        #undef DSE_Q8_DOT32
++    }
++    acc0 = simd_sum(acc0);
++    acc1 = simd_sum(acc1);
++    acc2 = simd_sum(acc2);
++    acc3 = simd_sum(acc3);
++    if (lane == 0u) {
++        out[c0] = bfloat(acc0);
++        if (col_base + 1u < N) out[c1] = bfloat(acc1);
++        if (col_base + 2u < N) out[c2] = bfloat(acc2);
++        if (col_base + 3u < N) out[c3] = bfloat(acc3);
++    }
++}
++
++// Native Apple8 FP16-MMA affine Q8_G64 step (10-bit mantissa preserves all 8 weight bits & runs full HW FP16 MMA!)
++// Uses exact IEEE-754 half bias-trick: (q | 0x6400) - 1024.0h == float(q) for all q in 0..255.
++#define DSE_Q8_HALF_MMA_STEP(ACC, WLO, WHI, SC, BS, XA0, XA1, XB0, XB1) do { \
++    const half2 _sc = half2(SC); \
++    const half2 _bs = half2(BS); \
++    _Pragma("unroll") \
++    for (int g = 0; g < 4; ++g) { \
++        const uint ql = WLO[g]; \
++        const uint qh = WHI[g]; \
++        _Pragma("unroll") \
++        for (int i = 0; i < 4; ++i) { \
++            const int f = g * 4 + i; \
++            const uint pr = (((ql >> (8 * i)) & 0xFFu) | (((qh >> (8 * i)) & 0xFFu) << 16)) | 0x64006400u; \
++            const half2 hv = as_type<half2>(pr) - half2(1024.0h); \
++            const half2 dv = fma(hv, _sc, _bs); \
++            simdgroup_matrix<half, 8, 8> ma, mb; \
++            ma.thread_elements()[0] = dv.x; \
++            ma.thread_elements()[1] = dv.y; \
++            mb.thread_elements()[0] = (f < 8) ? XA0[f & 7] : XB0[f & 7]; \
++            mb.thread_elements()[1] = (f < 8) ? XA1[f & 7] : XB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACC, ma, mb, ACC); \
++        } \
++    } \
++} while (0)
++
++#define DSE_Q8_HALF_MMA_STEP_M16(ACCA, ACCB, WLO, WHI, SC, BS, XA0, XA1, XB0, XB1, YA0, YA1, YB0, YB1) do { \
++    const half2 _sc = half2(SC); \
++    const half2 _bs = half2(BS); \
++    _Pragma("unroll") \
++    for (int g = 0; g < 4; ++g) { \
++        const uint ql = WLO[g]; \
++        const uint qh = WHI[g]; \
++        _Pragma("unroll") \
++        for (int i = 0; i < 4; ++i) { \
++            const int f = g * 4 + i; \
++            const uint pr = (((ql >> (8 * i)) & 0xFFu) | (((qh >> (8 * i)) & 0xFFu) << 16)) | 0x64006400u; \
++            const half2 hv = as_type<half2>(pr) - half2(1024.0h); \
++            const half2 dv = fma(hv, _sc, _bs); \
++            simdgroup_matrix<half, 8, 8> ma, mba, mbb; \
++            ma.thread_elements()[0] = dv.x; \
++            ma.thread_elements()[1] = dv.y; \
++            mba.thread_elements()[0] = (f < 8) ? XA0[f & 7] : XB0[f & 7]; \
++            mba.thread_elements()[1] = (f < 8) ? XA1[f & 7] : XB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACCA, ma, mba, ACCA); \
++            mbb.thread_elements()[0] = (f < 8) ? YA0[f & 7] : YB0[f & 7]; \
++            mbb.thread_elements()[1] = (f < 8) ? YA1[f & 7] : YB1[f & 7]; \
++            simdgroup_multiply_accumulate(ACCB, ma, mbb, ACCB); \
++        } \
++    } \
++} while (0)
++
++template <int WK, int MT, int NT>
++kernel void q8_qmm_tile_tpl(
++    const device bfloat* x [[buffer(0)]],
++    const device uchar* w_bytes [[buffer(1)]],
++    const device bfloat* scales [[buffer(2)]],
++    const device bfloat* biases [[buffer(3)]],
++    device bfloat* y [[buffer(4)]],
++    constant uint& M_u [[buffer(5)]],
++    constant uint& K_u [[buffer(6)]],
++    constant uint& N_u [[buffer(7)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    constexpr int BK = 128, BN = NT * 8, TN = MT * NT;
++    const int M = int(M_u), K = int(K_u), N = int(N_u);
++    const long row_bytes = long(K);
++    const int groups = K >> 6;
++    const int m_base = int(tgid.y) * (MT * 8);
++    const int M_tile = min(M - m_base, MT * 8);
++    if (M_tile <= 0) return;
++
++    const uint sgid = tid3.x >> 5u;
++    const uint lane = tid3.x & 31u;
++    const uint fm = dmlx_mma_fm(lane), fn_ = dmlx_mma_fn(lane);
++    const long loc_col = long(tgid.x) * BN;
++    const device uchar* wb = w_bytes + 16L * long(fn_);
++    const device bfloat* x_base = x + long(m_base) * long(K) + 16 * int(fm);
++    const int g_off = int(fn_) >> 2;
++
++    long cols[NT];
++    #pragma unroll
++    for (int n = 0; n < NT; ++n) {
++        cols[n] = min(loc_col + long(n * 8) + long(fm), long(N - 1));
++    }
++
++    simdgroup_matrix<float, 8, 8> acc[MT][NT];
++    #pragma unroll
++    for (int m = 0; m < MT; ++m)
++        #pragma unroll
++        for (int n = 0; n < NT; ++n) acc[m][n] = simdgroup_matrix<float, 8, 8>(0.0f);
++
++    for (int k = int(sgid) * BK; k < K; k += WK * BK) {
++        const int kg = k >> 6;
++        uint4 wl[NT], wh[NT];
++        float sc[NT], bs[NT];
++        #pragma unroll
++        for (int n = 0; n < NT; ++n) {
++            wl[n] = *((const device uint4*)(wb + cols[n] * row_bytes + k));
++            wh[n] = *((const device uint4*)(wb + cols[n] * row_bytes + k + 16));
++            sc[n] = float(scales[cols[n] * groups + g_off + kg]);
++            bs[n] = float(biases[cols[n] * groups + g_off + kg]);
++        }
++        #pragma unroll
++        for (int m = 0; m + 1 < MT; m += 2) {
++            const int ra0 = min(int(fn_) + m * 8, M_tile - 1), ra1 = min(int(fn_) + m * 8 + 1, M_tile - 1);
++            const int rb0 = min(int(fn_) + (m + 1) * 8, M_tile - 1), rb1 = min(int(fn_) + (m + 1) * 8 + 1, M_tile - 1);
++            const vec<bfloat, 8> xa0 = *((const device vec<bfloat, 8>*)(x_base + long(ra0) * K + k));
++            const vec<bfloat, 8> xb0 = *((const device vec<bfloat, 8>*)(x_base + long(ra0) * K + k + 8));
++            const vec<bfloat, 8> xa1 = *((const device vec<bfloat, 8>*)(x_base + long(ra1) * K + k));
++            const vec<bfloat, 8> xb1 = *((const device vec<bfloat, 8>*)(x_base + long(ra1) * K + k + 8));
++            const vec<bfloat, 8> ya0 = *((const device vec<bfloat, 8>*)(x_base + long(rb0) * K + k));
++            const vec<bfloat, 8> yb0 = *((const device vec<bfloat, 8>*)(x_base + long(rb0) * K + k + 8));
++            const vec<bfloat, 8> ya1 = *((const device vec<bfloat, 8>*)(x_base + long(rb1) * K + k));
++            const vec<bfloat, 8> yb1 = *((const device vec<bfloat, 8>*)(x_base + long(rb1) * K + k + 8));
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                DMLX_Q8_BF16_MMA_STEP_M16(acc[m][n], acc[m + 1][n], wl[n], wh[n], sc[n], bs[n], xa0, xa1, xb0, xb1, ya0, ya1, yb0, yb1);
++        }
++        if ((MT & 1) != 0) {
++            constexpr int m = MT - 1;
++            const int r0 = min(int(fn_) + m * 8, M_tile - 1), r1 = min(int(fn_) + m * 8 + 1, M_tile - 1);
++            const vec<bfloat, 8> xa0 = *((const device vec<bfloat, 8>*)(x_base + long(r0) * K + k));
++            const vec<bfloat, 8> xb0 = *((const device vec<bfloat, 8>*)(x_base + long(r0) * K + k + 8));
++            const vec<bfloat, 8> xa1 = *((const device vec<bfloat, 8>*)(x_base + long(r1) * K + k));
++            const vec<bfloat, 8> xb1 = *((const device vec<bfloat, 8>*)(x_base + long(r1) * K + k + 8));
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                DMLX_Q8_BF16_MMA_STEP(acc[m][n], wl[n], wh[n], sc[n], bs[n], xa0, xa1, xb0, xb1);
++        }
++    }
++
++    threadgroup float2 part[(WK - 1) * TN * 32];
++    if (sgid > 0u) {
++        const int base = (int(sgid) - 1) * TN;
++        #pragma unroll
++        for (int m = 0; m < MT; ++m)
++            #pragma unroll
++            for (int n = 0; n < NT; ++n)
++                part[(base + m * NT + n) * 32 + int(lane)] = float2(acc[m][n].thread_elements()[0], acc[m][n].thread_elements()[1]);
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (sgid == 0u) {
++        y += long(m_base) * long(N);
++        #pragma unroll
++        for (int m = 0; m < MT; ++m) {
++            const int rm = int(fn_) + m * 8;
++            const bool ok0 = rm < M_tile, ok1 = (rm + 1) < M_tile;
++            const long base0 = long(rm) * long(N);
++            const long base1 = (long(rm) + 1) * long(N);
++            #pragma unroll
++            for (int n = 0; n < NT; ++n) {
++                float2 t = float2(acc[m][n].thread_elements()[0], acc[m][n].thread_elements()[1]);
++                #pragma unroll
++                for (int wk = 0; wk < WK - 1; ++wk) t += part[(wk * TN + m * NT + n) * 32 + int(lane)];
++                const long y_col = loc_col + long(n * 8) + long(fm);
++                if (y_col < N) {
++                    if (ok0) y[base0 + y_col] = bfloat(t.x);
++                    if (ok1) y[base1 + y_col] = bfloat(t.y);
++                }
++            }
++        }
++    }
++}
++
++template [[host_name("q8_qmm_m8")]] kernel void q8_qmm_tile_tpl<4, 1, 4>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m8_wk8")]] kernel void q8_qmm_tile_tpl<8, 1, 4>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m16")]] kernel void q8_qmm_tile_tpl<4, 2, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m16_wk8")]] kernel void q8_qmm_tile_tpl<8, 2, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++template [[host_name("q8_qmm_m32")]] kernel void q8_qmm_tile_tpl<4, 4, 2>(
++    const device bfloat*, const device uchar*, const device bfloat*, const device bfloat*,
++    device bfloat*, constant uint&, constant uint&, constant uint&, uint3, uint3);
++
+ // ---------------------------------------------------------------------------
+ // 4. GDN Tree Front + Wide Tree/Chain Scans + OutGate + Conv Commit
+ // ---------------------------------------------------------------------------
+@@ -2712,3 +2964,283 @@ kernel void q4_tree_accept_gpu(
+     constant uint& S [[buffer(6)]], constant uint& cap_out [[buffer(7)]],
+     uint tid [[thread_position_in_grid]])
+ { dmlx_tree_accept_gpu_impl<true>(argmax_ids, verify_ids, row_parent, acc_path, deferred_acc_path, acc_meta, S, cap_out, tid); }
++
++// ---------------------------------------------------------------------------
++// DSE v4 Native Looped-Qwen4 T=2 Recurrence Bridge Kernels (Pure FP32 Math)
++// Appended cleanly with zero modification to stock T=1 kernels above.
++// ---------------------------------------------------------------------------
++
++kernel void q4_loop_copy_bf16(
++    const device bfloat4* src [[buffer(0)]],
++    device bfloat4* dst [[buffer(1)]],
++    constant uint& n_vec4 [[buffer(2)]],
++    uint gid [[thread_position_in_grid]])
++{
++    if (gid < n_vec4) dst[gid] = src[gid];
++}
++
++// Per-stream GroupedRMSNorm(s0, norm_s_w) and GroupedRMSNorm(anchor, norm_a_w)
++// written into cat_out[s, 0..8191] = ns and cat_out[s, 8192..16383] = na (FP32).
++kernel void q4_loop_entry_norm_cat(
++    const device bfloat* s0 [[buffer(0)]],
++    const device bfloat* anchor [[buffer(1)]],
++    const device float* norm_s_w [[buffer(2)]],
++    const device float* norm_a_w [[buffer(3)]],
++    device float* cat_out [[buffer(4)]],
++    constant uint& S [[buffer(5)]],
++    constant float& eps [[buffer(6)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint tid = tid3.x, grp = tgid.y, s = tgid.z;
++    if (s >= S) return;
++    const uint base4 = ((s * 4u + grp) * 2048u) >> 2u;
++    const uint wbase4 = (grp * 2048u) >> 2u;
++    const device bfloat4* s4 = (const device bfloat4*)s0;
++    const device bfloat4* a4 = (const device bfloat4*)anchor;
++    const device float4* ws4 = (const device float4*)norm_s_w;
++    const device float4* wa4 = (const device float4*)norm_a_w;
++    device float4* c4 = (device float4*)cat_out;
++
++    float4 sv[2], av[2];
++    float ssq_s = 0.0f, ssq_a = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        sv[i] = float4(s4[base4 + idx]);
++        av[i] = float4(a4[base4 + idx]);
++        ssq_s += dot(sv[i], sv[i]);
++        ssq_a += dot(av[i], av[i]);
++    }
++    threadgroup float sh_s[8];
++    threadgroup float sh_a[8];
++    const float inv_s = dmlx_tg_rmsnorm_inv256(ssq_s, 1.0f / 2048.0f, eps, sh_s, tid);
++    const float inv_a = dmlx_tg_rmsnorm_inv256(ssq_a, 1.0f / 2048.0f, eps, sh_a, tid);
++
++    const size_t cat_ns4 = (size_t)s * 4096u + (size_t)grp * 512u;
++    const size_t cat_na4 = cat_ns4 + 2048u;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        c4[cat_ns4 + idx] = (sv[i] * inv_s) * ws4[wbase4 + idx];
++        c4[cat_na4 + idx] = (av[i] * inv_a) * wa4[wbase4 + idx];
++    }
++}
++
++// Per-stream GroupedRMSNorm(s0, norm_w) -> u_out[S, 8192] (FP32) for HCCrossPassMixer.
++kernel void q4_loop_cross_norm(
++    const device bfloat* s0 [[buffer(0)]],
++    const device float* norm_w [[buffer(1)]],
++    device float* u_out [[buffer(2)]],
++    constant uint& S [[buffer(3)]],
++    constant float& eps [[buffer(4)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint tid = tid3.x, grp = tgid.y, s = tgid.z;
++    if (s >= S) return;
++    const uint base4 = ((s * 4u + grp) * 2048u) >> 2u;
++    const uint wbase4 = (grp * 2048u) >> 2u;
++    const device bfloat4* s4 = (const device bfloat4*)s0;
++    const device float4* w4 = (const device float4*)norm_w;
++    device float4* u4 = (device float4*)u_out;
++
++    float4 sv[2];
++    float ssq = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        sv[i] = float4(s4[base4 + idx]);
++        ssq += dot(sv[i], sv[i]);
++    }
++    threadgroup float sh[8];
++    const float inv = dmlx_tg_rmsnorm_inv256(ssq, 1.0f / 2048.0f, eps, sh, tid);
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        u4[base4 + idx] = (sv[i] * inv) * w4[wbase4 + idx];
++    }
++}
++
++// Pure FP32 low-rank down projection: mid[S, 128] = x[S, K] @ a_w[128, K].T
++// Tiled across up to 8 rows per TG for 8x weight reuse during prefill, zero overhead at S=1.
++kernel void q4_loop_f32_gemm_down(
++    const device float* x [[buffer(0)]],
++    const device float* a_w [[buffer(1)]],
++    device float* mid_out [[buffer(2)]],
++    constant uint& S [[buffer(3)]],
++    constant uint& K [[buffer(4)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint tid = tid3.x;
++    const uint r = tgid.x;
++    const uint s0 = tgid.y * 8u;
++    if (r >= 128u || s0 >= S) return;
++    const uint m_cnt = min(8u, S - s0);
++    const uint k4_len = K >> 2u;
++    const device float4* x4 = (const device float4*)x;
++    const device float4* a4 = (const device float4*)a_w + (size_t)r * k4_len;
++
++    float acc[8] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
++    for (uint k4 = tid; k4 < k4_len; k4 += 256u) {
++        const float4 wv = a4[k4];
++        for (uint m = 0u; m < m_cnt; ++m) {
++            acc[m] += dot(x4[(size_t)(s0 + m) * k4_len + k4], wv);
++        }
++    }
++    threadgroup float sh[8];
++    for (uint m = 0u; m < m_cnt; ++m) {
++        const float total = dmlx_tg_sum256(acc[m], sh, tid);
++        if (tid == 0u) mid_out[(size_t)(s0 + m) * 128u + r] = total;
++    }
++}
++
++// Fused HCWorkspaceEntry up-projection + per-stream rms_match(ns, af) +
++// per-stream rms_match(delta, af) + gated mix + BF16 write + L12 attn_hc RMSNorm.
++kernel void q4_loop_entry_up_mix(
++    const device float* cat_in [[buffer(0)]],
++    const device bfloat* anchor [[buffer(1)]],
++    const device float* mid [[buffer(2)]],
++    const device float* entry_b_t [[buffer(3)]],
++    const device float* gs_tanh [[buffer(4)]],
++    const device float* gm_tanh [[buffer(5)]],
++    const device bfloat* next_hc_norm [[buffer(6)]],
++    device bfloat* h_out [[buffer(7)]],
++    device bfloat* normed_out [[buffer(8)]],
++    constant uint& S [[buffer(9)]],
++    constant float& eps [[buffer(10)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint tid = tid3.x, grp = tgid.y, s = tgid.z;
++    if (s >= S) return;
++
++    threadgroup float mid_sh[128];
++    if (tid < 128u) mid_sh[tid] = mid[(size_t)s * 128u + tid];
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    const uint base4 = ((s * 4u + grp) * 2048u) >> 2u;
++    const uint wbase4 = (grp * 2048u) >> 2u;
++    const size_t cat_ns4 = (size_t)s * 4096u + (size_t)grp * 512u;
++
++    const device float4* bt4 = (const device float4*)entry_b_t;
++    const uint c0 = wbase4 + tid;
++    const uint c1 = c0 + 256u;
++    float4 dv[2] = { float4(0.0f), float4(0.0f) };
++    for (uint k = 0u; k < 128u; ++k) {
++        const float mk = mid_sh[k];
++        const size_t row_off = (size_t)k * 2048u;
++        dv[0] = fma(bt4[row_off + c0], mk, dv[0]);
++        dv[1] = fma(bt4[row_off + c1], mk, dv[1]);
++    }
++
++    const device bfloat4* a4 = (const device bfloat4*)anchor;
++    const device float4* c4 = (const device float4*)cat_in;
++    const device float4* gs4 = (const device float4*)gs_tanh;
++    const device float4* gm4 = (const device float4*)gm_tanh;
++    device bfloat4* ho4 = (device bfloat4*)h_out;
++
++    float4 af[2], ns[2];
++    float ssq_a = 0.0f, ssq_ns = 0.0f, ssq_d = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        af[i] = float4(a4[base4 + idx]);
++        ns[i] = c4[cat_ns4 + idx];
++        ssq_a += dot(af[i], af[i]);
++        ssq_ns += dot(ns[i], ns[i]);
++        ssq_d += dot(dv[i], dv[i]);
++    }
++    threadgroup float sh_a[8];
++    threadgroup float sh_ns[8];
++    threadgroup float sh_d[8];
++    const float rms_a = sqrt(dmlx_tg_sum256(ssq_a, sh_a, tid) * (1.0f / 2048.0f) + eps);
++    const float scale_ns = rms_a * dmlx_tg_rmsnorm_inv256(ssq_ns, 1.0f / 2048.0f, eps, sh_ns, tid);
++    const float scale_d = rms_a * dmlx_tg_rmsnorm_inv256(ssq_d, 1.0f / 2048.0f, eps, sh_d, tid);
++
++    float4 ho_f[2];
++    float ssq_ho = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        const float4 out_f = af[i] + gs4[wbase4 + idx] * (ns[i] * scale_ns - af[i]) + gm4[wbase4 + idx] * (dv[i] * scale_d);
++        const bfloat4 ho = bfloat4(out_f);
++        ho4[base4 + idx] = ho;
++        ho_f[i] = float4(ho);
++        ssq_ho += dot(ho_f[i], ho_f[i]);
++    }
++    threadgroup float sh_ho[8];
++    q4_hc_rmsnorm_write(ho_f, ssq_ho, (const device bfloat4*)next_hc_norm, (device bfloat4*)normed_out, base4, wbase4, tid, sh_ho);
++}
++
++// Fused HCCrossPassMixer up-projection + per-stream rms_match(delta, xf) +
++// (1 + tanh(dk)) * xf + tanh(gamma) * delta_scaled + BF16 write + target attn_hc RMSNorm.
++kernel void q4_loop_cross_up_mix(
++    const device bfloat* x_in [[buffer(0)]],
++    const device float* mid [[buffer(1)]],
++    const device float* mix_b_t [[buffer(2)]],
++    const device float* gamma_tanh [[buffer(3)]],
++    const device float* one_plus_dk_tanh [[buffer(4)]],
++    const device bfloat* next_hc_norm [[buffer(5)]],
++    device bfloat* h_out [[buffer(6)]],
++    device bfloat* normed_out [[buffer(7)]],
++    constant uint& S [[buffer(8)]],
++    constant float& eps [[buffer(9)]],
++    uint3 tid3 [[thread_position_in_threadgroup]],
++    uint3 tgid [[threadgroup_position_in_grid]])
++{
++    const uint tid = tid3.x, grp = tgid.y, s = tgid.z;
++    if (s >= S) return;
++
++    threadgroup float mid_sh[128];
++    if (tid < 128u) mid_sh[tid] = mid[(size_t)s * 128u + tid];
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    const uint base4 = ((s * 4u + grp) * 2048u) >> 2u;
++    const uint wbase4 = (grp * 2048u) >> 2u;
++
++    const device float4* bt4 = (const device float4*)mix_b_t;
++    const uint c0 = wbase4 + tid;
++    const uint c1 = c0 + 256u;
++    float4 dv[2] = { float4(0.0f), float4(0.0f) };
++    for (uint k = 0u; k < 128u; ++k) {
++        const float mk = mid_sh[k];
++        const size_t row_off = (size_t)k * 2048u;
++        dv[0] = fma(bt4[row_off + c0], mk, dv[0]);
++        dv[1] = fma(bt4[row_off + c1], mk, dv[1]);
++    }
++
++    const device bfloat4* x4 = (const device bfloat4*)x_in;
++    const device float4* g4 = (const device float4*)gamma_tanh;
++    const device float4* dk4 = (const device float4*)one_plus_dk_tanh;
++    device bfloat4* ho4 = (device bfloat4*)h_out;
++
++    float4 xf[2];
++    float ssq_x = 0.0f, ssq_d = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        xf[i] = float4(x4[base4 + idx]);
++        ssq_x += dot(xf[i], xf[i]);
++        ssq_d += dot(dv[i], dv[i]);
++    }
++    threadgroup float sh_x[8];
++    threadgroup float sh_d[8];
++    const float rms_x = sqrt(dmlx_tg_sum256(ssq_x, sh_x, tid) * (1.0f / 2048.0f) + eps);
++    const float scale_d = rms_x * dmlx_tg_rmsnorm_inv256(ssq_d, 1.0f / 2048.0f, eps, sh_d, tid);
++
++    float4 ho_f[2];
++    float ssq_ho = 0.0f;
++    #pragma unroll
++    for (uint i = 0u; i < 2u; ++i) {
++        const uint idx = tid + i * 256u;
++        const float4 out_f = dk4[wbase4 + idx] * xf[i] + g4[wbase4 + idx] * (dv[i] * scale_d);
++        const bfloat4 ho = bfloat4(out_f);
++        ho4[base4 + idx] = ho;
++        ho_f[i] = float4(ho);
++        ssq_ho += dot(ho_f[i], ho_f[i]);
++    }
++    threadgroup float sh_ho[8];
++    q4_hc_rmsnorm_write(ho_f, ssq_ho, (const device bfloat4*)next_hc_norm, (device bfloat4*)normed_out, base4, wbase4, tid, sh_ho);
++}
+diff --git a/src/metal_infer/verify_common.zig b/src/metal_infer/verify_common.zig
+index d37aae3..e033d49 100644
+--- a/src/metal_infer/verify_common.zig
++++ b/src/metal_infer/verify_common.zig
+@@ -95,6 +95,7 @@ pub const Q4Buf = struct {
+     biases: BufSlice = .{},
+     k: i32 = 0,
+     n: i32 = 0,
++    bits: u8 = 4,
+ 
+     pub fn isValid(self: *const Q4Buf) bool {
+         return self.w.buf != null and self.scales.buf != null and self.biases.buf != null;
+@@ -106,6 +107,7 @@ pub const Q4Buf = struct {
+         self.biases.deinit();
+         self.k = 0;
+         self.n = 0;
++        self.bits = 4;
+     }
+ };
+ 
+@@ -317,12 +319,14 @@ pub fn wrapQ4(
+     n: i32,
+     res: ?*ResidencyList,
+ ) Q4Buf {
++    const detected_bits: u8 = if (k > 0 and n > 0 and w_nbytes == @as(usize, @intCast(n)) * @as(usize, @intCast(k))) 8 else 4;
+     return .{
+         .w = wrapPtr(dev, w_ptr, w_nbytes, res),
+         .scales = wrapPtr(dev, s_ptr, s_nbytes, res),
+         .biases = wrapPtr(dev, b_ptr, b_nbytes, res),
+         .k = k,
+         .n = n,
++        .bits = detected_bits,
+     };
+ }
+ 
+diff --git a/src/models/common/native_adapter.zig b/src/models/common/native_adapter.zig
+index 9bc5282..5c6ba3f 100644
+--- a/src/models/common/native_adapter.zig
++++ b/src/models/common/native_adapter.zig
+@@ -52,6 +52,9 @@ pub fn NativeModelAdapter(
+     const has_configure_prefix_cache = @hasDecl(Runner, "configurePrefixCache");
+     const has_reclaim_idle = @hasDecl(Runner, "reclaimIdleMemory");
+     const has_last_cached_tokens = @hasDecl(Runner, "lastCachedPromptTokens");
++    const has_set_loop_passes = @hasDecl(Runner, "setLoopPasses");
++    const has_set_loop_bridge = @hasDecl(Runner, "setLoopBridge");
++    const has_supports_loop_passes = @hasDecl(Runner, "supportsLoopPasses");
+     const has_extra_deinit = switch (@typeInfo(ExtraState)) {
+         .@"struct", .@"union", .@"enum" => @hasDecl(ExtraState, "deinit"),
+         else => false,
+@@ -186,6 +189,27 @@ pub fn NativeModelAdapter(
+             return self.runner.lastCachedPromptTokens(slot);
+         }
+ 
++        fn setLoopPasses(ptr: *anyopaque, passes: u8) anyerror!void {
++            const self: *Self = @ptrCast(@alignCast(ptr));
++            self.lock();
++            defer self.unlock();
++            return self.runner.setLoopPasses(passes);
++        }
++
++        fn setLoopBridge(ptr: *anyopaque, bridge_idx: u8) anyerror!void {
++            const self: *Self = @ptrCast(@alignCast(ptr));
++            self.lock();
++            defer self.unlock();
++            return self.runner.setLoopBridge(bridge_idx);
++        }
++
++        fn supportsLoopPasses(ptr: *anyopaque) bool {
++            const self: *Self = @ptrCast(@alignCast(ptr));
++            self.lock();
++            defer self.unlock();
++            return self.runner.supportsLoopPasses();
++        }
++
+         fn configureSpeculativeFn(ptr: *anyopaque, speculative_mtp: ?usize, max_seq_len: usize, io: std.Io) bool {
+             _ = max_seq_len;
+             _ = io;
+@@ -258,6 +282,9 @@ pub fn NativeModelAdapter(
+             .stepSpeculativeSampled = if (has_step_spec_sampled) &stepSpeculativeSampled else null,
+             .batch = if (has_prefill_slot and has_step_batch and has_release_slot) &batch_ops else null,
+             .lastCachedTokens = if (has_last_cached_tokens) &lastCachedTokens else null,
++            .setLoopPasses = if (has_set_loop_passes) &setLoopPasses else null,
++            .setLoopBridge = if (has_set_loop_bridge) &setLoopBridge else null,
++            .supportsLoopPasses = if (has_supports_loop_passes) &supportsLoopPasses else null,
+         };
+ 
+         pub const lifecycle_ops = generation.LifecycleOps{
+diff --git a/src/models/common/native_weights.zig b/src/models/common/native_weights.zig
+index fa57e00..814fac8 100644
+--- a/src/models/common/native_weights.zig
++++ b/src/models/common/native_weights.zig
+@@ -936,9 +936,9 @@ pub fn loadRawQ4(
+     const outer: u64 = if (w_info.shape.len == 3) w_info.shape[0] else 1;
+     const rows = w_info.shape[w_info.shape.len - 2];
+     const cols_packed = w_info.shape[w_info.shape.len - 1];
+-    if (outer == 0 or rows != nu or cols_packed != ku / 8) return error.WeightShapeMismatch;
++    if (outer == 0 or rows != nu or (cols_packed != ku / 8 and cols_packed != ku / 4)) return error.WeightShapeMismatch;
+     const outer_rows = std.math.mul(u64, outer, nu) catch return error.WeightShapeMismatch;
+-    const exp_w = std.math.mul(u64, std.math.mul(u64, outer_rows, ku / 8) catch return error.WeightShapeMismatch, @sizeOf(u32)) catch return error.WeightShapeMismatch;
++    const exp_w = std.math.mul(u64, std.math.mul(u64, outer_rows, cols_packed) catch return error.WeightShapeMismatch, @sizeOf(u32)) catch return error.WeightShapeMismatch;
+     const exp_sb = std.math.mul(u64, std.math.mul(u64, outer_rows, ku / 64) catch return error.WeightShapeMismatch, @sizeOf(u16)) catch return error.WeightShapeMismatch;
+     if (w_info.data_len != exp_w) return error.WeightShapeMismatch;
+ 
+@@ -976,10 +976,10 @@ pub fn loadConcatQ4Padded(
+     var total_n: usize = 0;
+     var k: i32 = 0;
+     for (bases, 0..) |base, i| {
+-        const wn = try std.fmt.bufPrint(&names_buf[i], "{s}{s}.weight", .{ pfx, base });
+-        const wi = idx.get(wn) orelse return error.TensorNotFound;
+-        if (i == 0) k = @intCast(wi.shape[1] * 8);
+-        total_n += @intCast(wi.shape[0]);
++        const sn = try std.fmt.bufPrint(&names_buf[i], "{s}{s}.scales", .{ pfx, base });
++        const si = idx.get(sn) orelse return error.TensorNotFound;
++        if (i == 0) k = @intCast(si.shape[1] * 64);
++        total_n += @intCast(si.shape[0]);
+     }
+     const final_n = @max(pad_rows, total_n);
+     var q: Q4Type = .{ .k = k, .n = @intCast(final_n) };
+diff --git a/src/models/qwen4/native_runner.zig b/src/models/qwen4/native_runner.zig
+index f382ccd..21ceb1d 100644
+--- a/src/models/qwen4/native_runner.zig
++++ b/src/models/qwen4/native_runner.zig
+@@ -20,6 +20,7 @@ const qwen38_nv = @import("../../metal_infer/qwen38_verify.zig");
+ const weights_mod = @import("native_weights.zig");
+ const runtime_config = @import("../../runtime_config.zig");
+ const state_mod = @import("native_state.zig");
++const loop_bridge_mod = @import("loop_bridge.zig");
+ const ple_mod = @import("ple.zig");
+ const df2_mod = @import("../common/native_dflash2.zig");
+ const ds2_mod = @import("native_dspine2.zig");
+@@ -146,6 +147,11 @@ pub const Qwen4NativeRunner = struct {
+     last_cached_tokens: [16]usize = .{0} ** 16,
+     extra_slots: [15]?ExtraSlot = .{null} ** 15,
+     flags: RuntimeFlags = .{},
++    loop_bridges: [4]?loop_bridge_mod.Qwen4LoopBridge = .{null} ** 4,
++    attached_bridge_idx: ?u8 = null,
++    loop_states: ?loop_bridge_mod.Qwen4LoopPass1States = null,
++    active_loop_passes: u8 = 1,
++    last_used_loop_passes: u8 = 1,
+ 
+     const RuntimeFlags = struct {
+         allow_reject_sample: bool = true,
+@@ -153,6 +159,7 @@ pub const Qwen4NativeRunner = struct {
+         b2_nodes_override: ?usize = null,
+         use_pair_joint: bool = false,
+         b2_budget_override: ?usize = null,
++        loop_kvlast: bool = false,
+ 
+         fn load() RuntimeFlags {
+             const b2_nodes: ?usize = blk_n: {
+@@ -175,12 +182,17 @@ pub const Qwen4NativeRunner = struct {
+                 }
+                 break :blk_b null;
+             };
++            const loop_kvlast: bool = if (std.c.getenv("DMLX_QWEN4_LOOP_KVLAST")) |raw| blk_kv: {
++                const s = std.mem.span(raw);
++                break :blk_kv std.mem.eql(u8, s, "1") or std.mem.eql(u8, s, "true");
++            } else false;
+             return .{
+                 .allow_reject_sample = std.c.getenv("DMLX_DISABLE_REJECT_SAMPLE") == null,
+                 .dspine2_full_vocab = std.c.getenv("DMLX_DSPINE2_FULL_VOCAB") != null,
+                 .b2_nodes_override = b2_nodes,
+                 .use_pair_joint = pair_joint,
+                 .b2_budget_override = b2_budget,
++                .loop_kvlast = loop_kvlast,
+             };
+         }
+     };
+@@ -352,10 +364,120 @@ pub const Qwen4NativeRunner = struct {
+         self.ane_inited = false;
+         self.extra_slots = .{null} ** 15;
+         self.flags = RuntimeFlags.load();
++        self.loop_bridges = .{null} ** 4;
++        self.attached_bridge_idx = null;
++        self.loop_states = null;
++        self.active_loop_passes = 1;
++        self.last_used_loop_passes = 1;
+         self.configureKvQuant(self.kv_quant_bits, self.weights.cfg.max_position_embeddings);
++
++        if (std.c.getenv("DMLX_QWEN4_LOOP_BRIDGES")) |raw_spec| {
++            const spec = std.mem.span(raw_spec);
++            var it = std.mem.splitScalar(u8, spec, ',');
++            var auto_slot: u8 = 0;
++            while (it.next()) |item_raw| {
++                const item = std.mem.trim(u8, item_raw, " \t\r\n");
++                if (item.len == 0) continue;
++                var slot: u8 = auto_slot;
++                var role_lbl: []const u8 = "default";
++                var ckpt_p: []const u8 = item;
++                if (std.mem.indexOfScalar(u8, item, ':')) |colon| {
++                    role_lbl = std.mem.trim(u8, item[0..colon], " \t");
++                    ckpt_p = std.mem.trim(u8, item[colon + 1 ..], " \t");
++                    if (std.mem.eql(u8, role_lbl, "default") or std.mem.eql(u8, role_lbl, "0")) {
++                        slot = 0;
++                    } else if (std.mem.eql(u8, role_lbl, "icpc_hard") or std.mem.eql(u8, role_lbl, "i4") or std.mem.eql(u8, role_lbl, "1")) {
++                        slot = 1;
++                    } else if (std.mem.eql(u8, role_lbl, "critic") or std.mem.eql(u8, role_lbl, "i6") or std.mem.eql(u8, role_lbl, "2")) {
++                        slot = 2;
++                    } else if (std.mem.eql(u8, role_lbl, "extra") or std.mem.eql(u8, role_lbl, "3")) {
++                        slot = 3;
++                    }
++                }
++                if (slot < 4 and ckpt_p.len > 0) {
++                    try self.loadLoopBridgeSlot(slot, role_lbl, ckpt_p);
++                }
++                if (auto_slot < 3) auto_slot += 1;
++            }
++        }
++        if (self.loop_bridges[0] == null) {
++            if (std.c.getenv("DMLX_QWEN4_LOOP_BRIDGE")) |raw_path| {
++                const bridge_path = std.mem.span(raw_path);
++                if (bridge_path.len > 0) {
++                    try self.loadLoopBridgeSlot(0, "default", bridge_path);
++                }
++            }
++        }
++        // Attach default slot 0 (or first loaded slot) so T=2 is immediately warm.
++        for (0..4) |si| {
++            if (self.loop_bridges[si] != null) {
++                try self.setLoopBridge(@intCast(si));
++                break;
++            }
++        }
+         return self;
+     }
+ 
++    pub fn loadLoopBridgeSlot(self: *Qwen4NativeRunner, slot: u8, role_lbl: []const u8, ckpt_path: []const u8) !void {
++        if (slot >= 4) return error.InvalidLoopBridgeSlot;
++        var bridge = try loop_bridge_mod.Qwen4LoopBridge.load(self.allocator, &self.rt, ckpt_path);
++        errdefer bridge.deinit();
++        if (self.loop_bridges[slot]) |*old| old.deinit();
++        self.loop_bridges[slot] = bridge;
++        if (self.attached_bridge_idx == slot) self.attached_bridge_idx = null;
++        std.log.info("[qwen4_loop] loaded slot={d} ({s}) from {s} (sha256={s}, weights={d:.1} MiB)", .{
++            slot,
++            role_lbl,
++            ckpt_path,
++            self.loop_bridges[slot].?.sha256_hex[0..16],
++            @as(f64, @floatFromInt(self.loop_bridges[slot].?.totalBytes())) / (1024.0 * 1024.0),
++        });
++    }
++
++    pub fn setLoopBridge(self: *Qwen4NativeRunner, bridge_idx: u8) !void {
++        var target: ?u8 = if (bridge_idx < 4 and self.loop_bridges[bridge_idx] != null) bridge_idx else null;
++        if (target == null and self.loop_bridges[0] != null) target = 0;
++        if (target == null) {
++            for (0..4) |si| {
++                if (self.loop_bridges[si] != null) {
++                    target = @intCast(si);
++                    break;
++                }
++            }
++        }
++        const idx = target orelse return error.LoopBridgeUnavailable;
++        if (self.attached_bridge_idx == idx) return; // 0-ms fast path!
++        const desc = self.loop_bridges[idx].?.toDesc();
++        if (qwen4_nv.qwen4_native_attach_loop_bridge(self.eng, &desc) != 0) {
++            return error.LoopBridgeAttachFailed;
++        }
++        self.attached_bridge_idx = idx;
++    }
++
++    pub fn supportsLoopPasses(self: *const Qwen4NativeRunner) bool {
++        return self.attached_bridge_idx != null;
++    }
++
++    pub fn setLoopPasses(self: *Qwen4NativeRunner, passes: u8) !void {
++        if (passes == 1) {
++            self.active_loop_passes = 1;
++            return;
++        }
++        if (passes != 2) return error.InvalidLoopPasses;
++        if (self.attached_bridge_idx == null) return error.LoopBridgeUnavailable;
++        self.active_loop_passes = 2;
++    }
++
++    fn ensureLoopStates(self: *Qwen4NativeRunner) !*loop_bridge_mod.Qwen4LoopPass1States {
++        if (self.loop_states == null) {
++            self.loop_states = try loop_bridge_mod.Qwen4LoopPass1States.init(&self.rt, &self.weights.cfg);
++            std.log.info("[qwen4_loop] allocated lazy Pass-1 core states ({d:.1} MiB GDN + dynamic BF16 KV)", .{
++                @as(f64, @floatFromInt(self.loop_states.?.totalBytes())) / (1024.0 * 1024.0),
++            });
++        }
++        return &self.loop_states.?;
++    }
++
+     pub fn lastCachedPromptTokens(self: *const Qwen4NativeRunner, slot: usize) usize {
+         return if (slot < self.last_cached_tokens.len) self.last_cached_tokens[slot] else 0;
+     }
+@@ -448,11 +570,16 @@ pub const Qwen4NativeRunner = struct {
+         if (self.df2) |d| d.deinit();
+         if (self.ds2) |d| d.deinit();
+         qwen4_nv.qwen4_native_attach_ane(self.eng, null, null, null);
++        _ = qwen4_nv.qwen4_native_attach_loop_bridge(self.eng, null);
+         if (self.ane_qkvz) |a| qwen4_ane_mod.qwen4_ane_destroy(a);
+         if (self.ane_out) |a| qwen4_ane_mod.qwen4_ane_destroy(a);
+         if (self.ane_sh) |a| qwen4_ane_mod.qwen4_ane_sh_destroy(a);
+         qwen4_nv.qwen4_native_destroy(self.eng);
+         self.allocator.free(self.embed_scratch);
++        if (self.loop_states) |*ls| ls.deinit();
++        for (&self.loop_bridges) |*slot| {
++            if (slot.*) |*lb| lb.deinit();
++        }
+         self.states.deinit();
+         self.weights.deinit();
+         self.rt.deinit();
+@@ -486,7 +613,7 @@ pub const Qwen4NativeRunner = struct {
+         self.flushPendingPrefixSave();
+         qwen4_nv.qwen4_native_sync(self.eng);
+         if (self.df2) |d| d.sync();
+-        if (!had_pending and self.active_tokens.items.len >= 32) {
++        if (!had_pending and self.last_used_loop_passes == 1 and self.active_tokens.items.len >= 32) {
+             self.prefix_store.save(
+                 self.active_tokens.items,
+                 &self.states,
+@@ -521,6 +648,12 @@ pub const Qwen4NativeRunner = struct {
+         self.ane_inited = true;
+         if (!runtime_config.aneEnabledForModel(@intCast(self.weights.cfg.num_experts), self.rt.hasNax())) return;
+         if (self.weights.layers.len != 40 or self.weights.cfg.hidden_size != qwen4_ane_mod.hidden) return;
++        // Mixed Q8_G64 dense projections use native Metal Q8 prefill (ANE stage kernel assumes Q4).
++        const sh0 = &self.weights.layers[0].moe.sh_gate_up;
++        if (sh0.w.nbytes() == @as(usize, @intCast(sh0.n)) * @as(usize, @intCast(sh0.k))) {
++            std.log.info("[qwen4_native] Q8_G64 mixed dense projections active; using native Metal Q8 prefill (skipping Q4 ANE)", .{});
++            return;
++        }
+ 
+         var in_views: [40]qwen38_nv.Qwen38Q4View = undefined;
+         var out_views: [40]qwen38_nv.Qwen38Q4View = undefined;
+@@ -593,6 +726,13 @@ pub const Qwen4NativeRunner = struct {
+                 es.* = null;
+             }
+         }
++        if (self.active_loop_passes == 1) {
++            if (self.loop_states) |*ls| {
++                freed += ls.totalBytes();
++                ls.deinit();
++                self.loop_states = null;
++            }
++        }
+         if (self.pending_reset) {
+             qwen4_nv.qwen4_native_paged_kv_reset(self.eng);
+         }
+@@ -603,6 +743,7 @@ pub const Qwen4NativeRunner = struct {
+     }
+ 
+     fn maybeEngagePagedKv(self: *Qwen4NativeRunner, states: *state_mod.Qwen4NativeStates, extra_rows: i32) bool {
++        if (self.active_loop_passes > 1) return false;
+         if (states != &self.states or !qwen4_nv.qwen4_native_paged_kv_enabled(self.eng)) return false;
+         if (qwen4_nv.qwen4_native_paged_kv_active(self.eng)) return true;
+         const n_full = states.full.len;
+@@ -777,6 +918,134 @@ pub const Qwen4NativeRunner = struct {
+         return res;
+     }
+ 
++    fn forwardTokensLoopT2(
++        self: *Qwen4NativeRunner,
++        tokens: []const u32,
++        out_logits_f32: ?[]f32,
++    ) !u32 {
++        const vocab = self.vocabSize();
++        const want_full_logits = (out_logits_f32 != null);
++        const ls = try self.ensureLoopStates();
++        self.last_used_loop_passes = 2;
++        var is_new_prompt = false;
++
++        if (self.pending_reset) {
++            self.pending_reset = false;
++            is_new_prompt = true;
++            self.last_cached_tokens[0] = 0;
++            qwen4_nv.qwen4_native_paged_kv_reset(self.eng);
++            try self.states.resetAsync();
++            try ls.resetAsync();
++            if (self.df2) |d| d.reset();
++            if (self.ds2) |d| d.resetSlot(0);
++            self.qsa_pending_len = .{0} ** 16;
++            self.qsa_n_complete = .{0} ** 16;
++            self.active_tokens.clearRetainingCapacity();
++        }
++        self.rt.waitPendingClears();
++
++        // Ensure Pass-0 (and Pass-1 unless kvlast shares Pass-0 KV) BF16 KV slabs can hold the incoming chunk(s).
++        const kvlast = self.flags.loop_kvlast;
++        if (self.states.needsTailGrow(@intCast(tokens.len)) or (!kvlast and ls.needsTailGrow(@intCast(tokens.len)))) {
++            qwen4_nv.qwen4_native_sync_kv(self.eng);
++        }
++        try self.states.ensureAllTailCaps(@intCast(tokens.len));
++        if (!kvlast) try ls.ensureAllTailCaps(@intCast(tokens.len));
++
++        const h: usize = @intCast(self.weights.cfg.hidden_size);
++        const n_gdn = self.states.gdn.len;
++        const n_full = self.states.full.len;
++        const tail_window_start: usize = tokens.len -| Qwen4NativeDFlash2.ring_capacity;
++        var pos_off: usize = 0;
++        var last_logits_bf16: ?[*]const u16 = null;
++        var last_argmax: i32 = -1;
++
++        while (pos_off < tokens.len) {
++            const chunk_len = @min(qwen4_nv.Q4_LOOP_MAX_CHUNK, tokens.len - pos_off);
++            const chunk = tokens[pos_off .. pos_off + chunk_len];
++            const is_last = (pos_off + chunk_len == tokens.len);
++            const want_taps = (self.df2 != null) and (pos_off + chunk.len > tail_window_start);
++
++            try self.weights.dequantizeEmbedRows(chunk, self.embed_scratch[0 .. chunk.len * h]);
++            var ple_cb_ctx = PlePrepCtx{
++                .runner = self,
++                .ids = chunk,
++                .next_hist = self.states.ple.history,
++            };
++
++            var gdn_views: [36]qwen4_nv.Qwen4GdnStateView = undefined;
++            var full_views: [16]qwen4_nv.Qwen4FullStateView = undefined;
++            var p1_gdn_views: [qwen4_nv.Q4_LOOP_CORE_GDN]qwen4_nv.Qwen4GdnStateView = undefined;
++            var p1_full_views: [qwen4_nv.Q4_LOOP_CORE_FULL]qwen4_nv.Qwen4FullStateView = undefined;
++            const start_pos: i32 = if (n_full > 0) self.states.full[0].offset else 0;
++            for (0..n_gdn) |gi| gdn_views[gi] = self.states.gdn[gi].toView();
++            for (0..n_full) |fi| full_views[fi] = self.states.full[fi].toView(0, 0);
++            for (0..qwen4_nv.Q4_LOOP_CORE_GDN) |gi| p1_gdn_views[gi] = ls.gdn[gi].toView();
++            if (kvlast) {
++                for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| p1_full_views[fi] = full_views[3 + fi];
++            } else {
++                for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| p1_full_views[fi] = ls.full[fi].toView(0, 0);
++            }
++
++            const pinp: qwen4_nv.Qwen4PrefillInputs = .{
++                .embed_bf16 = self.embed_scratch.ptr,
++                .ple_emb_bf16 = null,
++                .ple_anc = null,
++                .ple_prep_cb = &PlePrepCtx.runLinear,
++                .ple_prep_ctx = &ple_cb_ctx,
++                .ple_conv_state_ptr = self.states.ple.conv_state.ptr(),
++                .ple_conv_nbytes = self.states.ple.conv_state.nbytes(),
++                .S = @intCast(chunk.len),
++                .start_pos = start_pos,
++                .compute_logits = if (!is_last) 0 else (if (want_full_logits) @as(i32, 1) else @as(i32, 2)),
++                .capture_taps = if (want_taps) 1 else 0,
++                .mrope_cos_sin = null,
++                .gdn_states = &gdn_views,
++                .full_states = &full_views,
++            };
++            if (want_taps) {
++                if (self.df2) |df2| df2.sync();
++            }
++            var pout: qwen4_nv.Qwen4PrefillOutputs = std.mem.zeroes(qwen4_nv.Qwen4PrefillOutputs);
++            if (qwen4_nv.qwen4_native_prefill_chunk_loop(self.eng, &pinp, &p1_gdn_views, &p1_full_views, &pout) != 0) {
++                return error.Qwen4NativePrefillFailed;
++            }
++            self.states.ple.history = ple_cb_ctx.next_hist;
++            if (self.df2) |df2| {
++                if (want_taps) {
++                    if (pout.tap_bf16) |tap_ptr| {
++                        try df2.observePrefillWindow(0, tap_ptr, pos_off, chunk.len, tokens.len, is_last);
++                    }
++                } else {
++                    df2.advanceSkipped(chunk.len);
++                }
++            }
++            for (0..n_full) |fi| self.states.full[fi].offset += @intCast(chunk.len);
++            if (!kvlast) {
++                for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| ls.full[fi].offset += @intCast(chunk.len);
++            }
++            if (is_last) {
++                if (want_full_logits and pout.logits_bf16 != null) {
++                    last_logits_bf16 = @ptrCast(@alignCast(pout.logits_bf16.?));
++                } else if (!want_full_logits) {
++                    last_argmax = pout.argmax_id;
++                }
++            }
++            pos_off += chunk_len;
++        }
++
++        try self.active_tokens.appendSlice(self.allocator, tokens);
++        const out_first_tok: u32 = if (!want_full_logits) blk_la: {
++            if (last_argmax < 0) return error.MissingLogits;
++            break :blk_la @intCast(last_argmax);
++        } else blk_ll: {
++            const lptr = last_logits_bf16 orelse return error.MissingLogits;
++            break :blk_ll nw.argmaxBf16(lptr[0..vocab], out_logits_f32);
++        };
++        if (is_new_prompt) self.spec.recordPrompt(tokens, out_first_tok) else self.spec.recordTokens(&.{out_first_tok});
++        return out_first_tok;
++    }
++
+     /// Runs zero-MLX prefill or decode for `tokens` (any length; chunked at <=64
+     /// so native QSA sparse attention engages seamlessly above 2048 tokens).
+     /// Writes last-token FP32 logits to `out_logits_f32` when non-null and returns
+@@ -793,6 +1062,10 @@ pub const Qwen4NativeRunner = struct {
+         if (out_logits_f32) |dst| {
+             if (dst.len < vocab) return error.OutputBufferTooSmall;
+         }
++        if (self.active_loop_passes == 2) {
++            return self.forwardTokensLoopT2(tokens, out_logits_f32);
++        }
++        self.last_used_loop_passes = 1;
+ 
+         const want_full_logits = (out_logits_f32 != null);
+         var run_tokens = tokens;
+@@ -983,6 +1256,9 @@ pub const Qwen4NativeRunner = struct {
+     ) !usize {
+         if (out_tokens.len == 0) return 0;
+         self.flushPendingPrefixSave();
++        if (self.active_loop_passes == 2) {
++            return self.stepSpeculativeLoopT2(anchor_tok, sample_params, out_tokens);
++        }
+ 
+         const round_seed: u64 = if (sample_params) |p| p.rand.int(u64) else 0;
+         const use_reject: bool = (sample_params != null and self.flags.allow_reject_sample);
+@@ -1262,6 +1538,226 @@ pub const Qwen4NativeRunner = struct {
+         return acc_len;
+     }
+ 
++    /// Lossless `Loop-DFlash2` speculative step for `T=2` (56-layer) looped Qwen4.
++    fn stepSpeculativeLoopT2(
++        self: *Qwen4NativeRunner,
++        anchor_tok: u32,
++        sample_params: ?generation.NativeSampleParams,
++        out_tokens: []u32,
++    ) !usize {
++        const ls = try self.ensureLoopStates();
++        const round_seed: u64 = if (sample_params) |p| p.rand.int(u64) else 0;
++        const use_reject: bool = (sample_params != null and self.flags.allow_reject_sample);
++        var reject_rows = [_]draft_tree.DmlxRejectRow{.{}} ** 16;
++        var has_reject_rows = false;
++        var draft_toks: [31]u32 = undefined;
++        var draft_pars: [31]i32 = undefined;
++        var n_draft: usize = self.spec.queryAdaptiveWideBypass(
++            &draft_toks,
++            &draft_pars,
++            out_tokens.len,
++            sample_params == null,
++        );
++        const used_bypass = (n_draft > 0);
++
++        if (used_bypass) {
++            if (self.df2) |df2| df2.sync();
++        } else {
++            const df2 = (if (self.max_draft_nodes > 0) self.df2 else null) orelse
++                return native_spec.plainStepFallback(self, self.vocabSize(), anchor_tok, sample_params, out_tokens);
++            const round_nodes: usize = @min(self.max_draft_nodes, 7);
++            const cur_pos: i32 = if (self.states.full.len > 0) self.states.full[0].offset else 0;
++            const max_ch: usize = if (cur_pos < 2048) 4 else 2;
++            var lookup_toks: [15]u32 = undefined;
++            const lookup_n = self.spec.queryLookupChain(&lookup_toks);
++            const lookup_slice = lookup_toks[0..lookup_n];
++            if (use_reject) {
++                const p = sample_params.?;
++                const rej_top_p: f32 = if (p.top_p > 0.0 and p.top_p <= 1.0) p.top_p else 1.0;
++                const rt_res = try df2.draftTreeRejectWithChain(anchor_tok, round_nodes, max_ch, @intCast(cur_pos), p.temperature, rej_top_p, round_seed, lookup_slice);
++                const toks = rt_res.tree.tokens();
++                const pars = rt_res.tree.parents();
++                n_draft = @min(toks.len, 7);
++                for (0..n_draft) |i| {
++                    draft_toks[i] = toks[i];
++                    draft_pars[i] = pars[i];
++                }
++                reject_rows = rt_res.reject_rows;
++                has_reject_rows = true;
++            } else {
++                const draft_temp: f32 = if (sample_params) |p| p.temperature else 0.0;
++                const draft_top_p: f32 = if (sample_params) |p| (if (p.top_p > 0.0 and p.top_p <= 1.0) p.top_p else 1.0) else 1.0;
++                const tree = try df2.draftTreeSampledWithChain(anchor_tok, round_nodes, max_ch, @intCast(cur_pos), draft_temp, draft_top_p, round_seed, lookup_slice);
++                const toks = tree.tokens();
++                const pars = tree.parents();
++                n_draft = @min(toks.len, 7);
++                for (0..n_draft) |i| {
++                    draft_toks[i] = toks[i];
++                    draft_pars[i] = pars[i];
++                }
++            }
++        }
++
++        if (n_draft == 0) {
++            return native_spec.plainStepFallback(self, self.vocabSize(), anchor_tok, sample_params, out_tokens);
++        }
++
++        const max_l: usize = if (sample_params == null) 32 else 16;
++        const start_pos: i32 = if (self.states.full.len > 0) self.states.full[0].offset else 0;
++        var verify_ids: [32]u32 = undefined;
++        var row_parent: [32]i32 = undefined;
++        var positions: [32]i32 = undefined;
++        const L = native_spec.buildVerifyTree(
++            anchor_tok,
++            draft_toks[0..n_draft],
++            draft_pars[0..n_draft],
++            true,
++            @min(max_l, out_tokens.len),
++            &verify_ids,
++            &row_parent,
++            &positions,
++            start_pos,
++        );
++
++        const h: usize = @intCast(self.weights.cfg.hidden_size);
++        const kvlast = self.flags.loop_kvlast;
++        self.rt.waitPendingClears();
++        if (self.states.needsTailGrow(@intCast(L)) or (!kvlast and ls.needsTailGrow(@intCast(L)))) {
++            qwen4_nv.qwen4_native_sync_kv(self.eng);
++        }
++        try self.states.ensureAllTailCaps(@intCast(L));
++        if (!kvlast) try ls.ensureAllTailCaps(@intCast(L));
++        try self.weights.dequantizeEmbedRows(verify_ids[0..L], self.embed_scratch[0 .. L * h]);
++
++        var ple_ctx = PlePrepCtx{
++            .runner = self,
++            .ids = verify_ids[0..L],
++            .rp = row_parent[0..L],
++            .next_hist = self.states.ple.history,
++        };
++
++        var conv_anc: [32 * 4]i32 = undefined;
++        var dfs_tape: [64]i32 = undefined;
++        const dfs_len = buildHeavyLightDfsTape(row_parent[0..L], &dfs_tape);
++        for (0..L) |r| {
++            for (0..4) |j| {
++                conv_anc[r * 4 + j] = walkTreeUp(row_parent[0..L], r, 3 - j);
++            }
++        }
++
++        var gdn_views: [36]qwen4_nv.Qwen4GdnStateView = undefined;
++        var full_views: [16]qwen4_nv.Qwen4FullStateView = undefined;
++        var p1_gdn_views: [qwen4_nv.Q4_LOOP_CORE_GDN]qwen4_nv.Qwen4GdnStateView = undefined;
++        var p1_full_views: [qwen4_nv.Q4_LOOP_CORE_FULL]qwen4_nv.Qwen4FullStateView = undefined;
++        const n_gdn = self.states.gdn.len;
++        const n_full = self.states.full.len;
++        for (0..n_gdn) |gi| gdn_views[gi] = self.states.gdn[gi].toView();
++        for (0..n_full) |fi| full_views[fi] = self.states.full[fi].toView(0, 0);
++        for (0..qwen4_nv.Q4_LOOP_CORE_GDN) |gi| p1_gdn_views[gi] = ls.gdn[gi].toView();
++        if (kvlast) {
++            for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| p1_full_views[fi] = full_views[3 + fi];
++        } else {
++            for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| p1_full_views[fi] = ls.full[fi].toView(0, 0);
++        }
++
++        const vinp: qwen4_nv.Qwen4VerifyInputs = .{
++            .embed_bf16 = self.embed_scratch.ptr,
++            .ple_emb_bf16 = null,
++            .ple_anc = null,
++            .ple_prep_cb = &PlePrepCtx.runTree,
++            .ple_prep_ctx = &ple_ctx,
++            .ple_conv_state_ptr = self.states.ple.conv_state.ptr(),
++            .ple_conv_nbytes = self.states.ple.conv_state.nbytes(),
++            .conv_anc = &conv_anc,
++            .dfs_tape = &dfs_tape,
++            .dfs_len = @intCast(dfs_len),
++            .positions = &positions,
++            .row_parent = &row_parent,
++            .L = @intCast(L),
++            .gdn_states = &gdn_views,
++            .full_states = &full_views,
++            .skip_argmax = if (sample_params != null) 1 else 0,
++            .verify_ids = &verify_ids,
++            .cap_out = @intCast(@min(out_tokens.len, L)),
++        };
++        var vout: qwen4_nv.Qwen4VerifyOutputs = std.mem.zeroes(qwen4_nv.Qwen4VerifyOutputs);
++        if (qwen4_nv.qwen4_native_verify_tree_loop(self.eng, &vinp, &p1_gdn_views, &p1_full_views, &vout) != 0) {
++            return error.Qwen4NativeVerifyFailed;
++        }
++
++        var pred_ids: [32]i32 = undefined;
++        if (sample_params) |p| {
++            var pos_u32: [32]u32 = undefined;
++            for (0..L) |r| pos_u32[r] = @intCast(@max(positions[r], 0));
++            const eff_top_k: i32 = if (p.top_k > 0 and p.top_k <= 64) @intCast(p.top_k) else 64;
++            const eff_top_p: f32 = if (p.top_p > 0.0 and p.top_p <= 1.0) p.top_p else 1.0;
++            if (use_reject and !has_reject_rows and used_bypass) {
++                reject_rows = draft_tree.buildBypassRejectRows(verify_ids[0..L], round_seed);
++                has_reject_rows = true;
++            }
++            if (qwen4_nv.qwen4_native_sample_lm_head_reject(
++                self.eng,
++                @intCast(L),
++                p.temperature,
++                eff_top_p,
++                eff_top_k,
++                round_seed,
++                &pos_u32,
++                if (has_reject_rows) @ptrCast(&reject_rows) else null,
++                &pred_ids,
++            ) != 0) return error.Qwen4NativeVerifyFailed;
++        } else {
++            for (0..L) |r| pred_ids[r] = vout.argmax_ids[r];
++        }
++
++        var accepted_path: [32]i32 = undefined;
++        var accepted_in_toks: [32]u32 = undefined;
++        const acc_len = native_spec.resolveAcceptedPath(
++            0,
++            &vout.accepted_path,
++            verify_ids[0..L],
++            row_parent[0..L],
++            pred_ids[0..L],
++            accepted_path[0..L],
++            out_tokens[0..L],
++        );
++        for (0..acc_len) |i| accepted_in_toks[i] = verify_ids[@intCast(accepted_path[i])];
++
++        if (self.df2) |df2| {
++            if (!used_bypass) {
++                df2.observeVerifyTree(sample_params != null, verify_ids[0..L], row_parent[0..L], pred_ids[0..L]);
++            }
++            if (vout.tap_bf16) |tap_ptr| {
++                try df2.observeTapDeferred(tap_ptr, @intCast(L), accepted_path[0..acc_len]);
++            }
++        }
++
++        if (qwen4_nv.qwen4_native_commit_tree_loop(
++            self.eng,
++            &accepted_path,
++            @intCast(acc_len),
++            self.states.ple.conv_state.ptr(),
++            self.states.ple.conv_state.nbytes(),
++            &gdn_views,
++            &full_views,
++            &p1_gdn_views,
++            &p1_full_views,
++        ) != 0) {
++            return error.Qwen4NativeCommitFailed;
++        }
++
++        self.states.ple.history.advance(accepted_in_toks[0..acc_len]);
++        for (0..n_full) |fi| self.states.full[fi].offset += @intCast(acc_len);
++        if (!kvlast) {
++            for (0..qwen4_nv.Q4_LOOP_CORE_FULL) |fi| ls.full[fi].offset += @intCast(acc_len);
++        }
++
++        try self.active_tokens.appendSlice(self.allocator, accepted_in_toks[0..acc_len]);
++        self.spec.observeRoundWithCal(self.spec.calibrationPtr(), 1, used_bypass, L -| 1, acc_len -| 1, vout.gpu_ms);
++        self.spec.recordTokens(out_tokens[0..acc_len]);
++        return acc_len;
++    }
++
+     fn ensureExtraSlot(self: *Qwen4NativeRunner, slot: usize) !*ExtraSlot {
+         if (slot == 0 or slot > self.extra_slots.len) return error.InvalidBatchSlot;
+         const idx = slot - 1;
+diff --git a/src/models/qwen4/native_weights.zig b/src/models/qwen4/native_weights.zig
+index 93658f1..cdfb94e 100644
+--- a/src/models/qwen4/native_weights.zig
++++ b/src/models/qwen4/native_weights.zig
+@@ -471,10 +471,10 @@ fn loadQ4(rt: *MetalRuntime, idx: *const TensorIndex, pool: *FdPool, pfx: []cons
+     var sb: [256]u8 = undefined;
+     var wb: [256]u8 = undefined;
+     const stem = try std.fmt.bufPrint(&sb, "{s}{s}", .{ pfx, base });
+-    const winfo = idx.get(try std.fmt.bufPrint(&wb, "{s}.weight", .{stem})) orelse return error.TensorNotFound;
+-    if (winfo.shape.len < 2) return error.InvalidWeightShape;
+-    const n: i32 = @intCast(winfo.shape[winfo.shape.len - 2]);
+-    const k: i32 = @intCast(winfo.shape[winfo.shape.len - 1] * 8);
++    const sinfo = idx.get(try std.fmt.bufPrint(&wb, "{s}.scales", .{stem})) orelse return error.TensorNotFound;
++    if (sinfo.shape.len < 2) return error.InvalidWeightShape;
++    const n: i32 = @intCast(sinfo.shape[sinfo.shape.len - 2]);
++    const k: i32 = @intCast(sinfo.shape[sinfo.shape.len - 1] * 64);
+     return nw.loadRawQ4(NativeQ4, rt, idx, pool, stem, k, n) catch |err|
+         if (err == error.MissingTensor) error.TensorNotFound else err;
+ }
+diff --git a/src/server/http.zig b/src/server/http.zig
+index 096616a..914d911 100644
+--- a/src/server/http.zig
++++ b/src/server/http.zig
+@@ -240,6 +240,13 @@ fn handleRequest(
+                 try writeJsonResponse(connection, io, 400, err_body);
+                 return;
+             }
++            if ((parsed.value.loop_passes orelse 1) > 1 and !state.supportsLoopPasses()) {
++                const err_body = try openai_mod.invalidRequestJson(allocator, "LoopBridgeUnavailable", "loop_passes > 1 requires a loaded loop bridge (set DMLX_QWEN4_LOOP_BRIDGE)");
++                defer allocator.free(err_body);
++                status_code = 400;
++                try writeJsonResponse(connection, io, 400, err_body);
++                return;
++            }
+ 
+             if (parsed.value.stream orelse false) {
+                 status_code = 200;
+diff --git a/src/server/openai.zig b/src/server/openai.zig
+index 9c22491..b3299d0 100644
+--- a/src/server/openai.zig
++++ b/src/server/openai.zig
+@@ -69,6 +69,12 @@ pub const ChatCompletionRequest = struct {
+     repetition_penalty: ?f32 = null,
+     /// HF/vLLM-style template kwargs (`enable_thinking`, `reasoning_effort`, `reasoning_strength`).
+     chat_template_kwargs: ?ChatTemplateKwargs = null,
++    /// Optional recurrent-depth loop pass count (`1` = stock bit-exact, `2` = native looped core).
++    loop_passes: ?u8 = null,
++    /// Optional Core-Bypass token cutoff when `loop_passes == 2` (`0` = full T=2, e.g. `128` = switch cleanly to T=1 after 128 tok).
++    loop_bypass_toks: ?u32 = null,
++    /// Optional 0-ms multi-bridge specialist selector (`"default"` | `"icpc_hard"` | `"critic"` | `"extra"`).
++    loop_bridge: ?[]const u8 = null,
+ 
+     pub const ReasoningConfig = struct {
+         effort: ?[]const u8 = null,
+@@ -121,6 +127,14 @@ pub const ChatCompletionRequest = struct {
+     };
+ };
+ 
++pub fn resolveLoopBridgeIdx(name: ?[]const u8) u8 {
++    const s = name orelse return 0;
++    if (std.mem.eql(u8, s, "icpc_hard") or std.mem.eql(u8, s, "i4") or std.mem.eql(u8, s, "hard") or std.mem.eql(u8, s, "1")) return 1;
++    if (std.mem.eql(u8, s, "critic") or std.mem.eql(u8, s, "i6") or std.mem.eql(u8, s, "auditor") or std.mem.eql(u8, s, "2")) return 2;
++    if (std.mem.eql(u8, s, "extra") or std.mem.eql(u8, s, "slot3") or std.mem.eql(u8, s, "3")) return 3;
++    return 0;
++}
++
+ /// Decoded image payload cap (20 MB) — plan risk register.
+ pub const max_decoded_image_bytes: usize = 20 * 1024 * 1024;
+ 
+@@ -145,6 +159,9 @@ pub fn validateSampling(req: ChatCompletionRequest) !void {
+     if (req.repetition_penalty) |rp| {
+         if (!std.math.isFinite(rp) or rp <= 0.0) return error.InvalidRepetitionPenalty;
+     }
++    if (req.loop_passes) |lp| {
++        if (lp < 1 or lp > 2) return error.InvalidLoopPasses;
++    }
+ }
+ 
+ /// Apply the request's tool_choice under the v1 support policy:
+@@ -189,6 +206,7 @@ pub fn validateChatRequest(allocator: std.mem.Allocator, req: ChatCompletionRequ
+             error.InvalidTopP => "top_p must be in the range (0, 1]",
+             error.InvalidTopK => "top_k must be >= 1",
+             error.InvalidRepetitionPenalty => "repetition_penalty must be a finite number > 0",
++            error.InvalidLoopPasses => "loop_passes must be 1 or 2",
+         };
+         return try invalidRequestJson(allocator, @errorName(err), msg);
+     };
+@@ -1060,6 +1078,9 @@ pub fn generateChatCompletionParsed(
+         .guided_json_schema = guided_schema,
+         .guided_frame = guidedFrame(state),
+         .vision = prepared.vision,
++        .loop_passes = req.loop_passes orelse 1,
++        .loop_bypass_toks = req.loop_bypass_toks orelse 0,
++        .loop_bridge_idx = resolveLoopBridgeIdx(req.loop_bridge),
+     });
+ 
+     var turn: turn_mod.EngineTurn = undefined;
+@@ -1309,7 +1330,12 @@ test "validateChatRequest accepts defaults and boundary values" {
+ 
+     req.top_p = 1.0;
+     req.top_k = 1;
++    req.loop_passes = 2;
+     try std.testing.expect(try validateChatRequest(allocator, req) == null);
++    req.loop_passes = 3;
++    const lp_err = (try validateChatRequest(allocator, req)) orelse return error.TestUnexpectedResult;
++    defer allocator.free(lp_err);
++    try std.testing.expect(std.mem.indexOf(u8, lp_err, "InvalidLoopPasses") != null);
+ }
+ 
+ test "validateChatRequest rejects out-of-range sampling params" {
+diff --git a/src/server/state.zig b/src/server/state.zig
+index 70721db..d74019b 100644
+--- a/src/server/state.zig
++++ b/src/server/state.zig
+@@ -191,6 +191,12 @@ pub const ServerState = struct {
+         return .{};
+     }
+ 
++    pub fn supportsLoopPasses(self: *const ServerState) bool {
++        const nd = self.vtable.native_decode orelse return false;
++        const cb = nd.supportsLoopPasses orelse return false;
++        return cb(self.vtable.ptr);
++    }
++
+     pub fn warmupNativeDecode(self: *const ServerState) void {
+         const nd = self.vtable.native_decode orelse return;
+         if (std.c.getenv("DMLX_STARTUP_WARMUP")) |raw| {
+diff --git a/src/server/streaming.zig b/src/server/streaming.zig
+index eeca4f6..c3d49d2 100644
+--- a/src/server/streaming.zig
++++ b/src/server/streaming.zig
+@@ -83,6 +83,9 @@ pub fn handleStreamingCompletion(
+         .guided_json_schema = guided_schema,
+         .guided_frame = openai_mod.guidedFrame(state),
+         .vision = prepared.vision,
++        .loop_passes = req.loop_passes orelse 1,
++        .loop_bypass_toks = req.loop_bypass_toks orelse 0,
++        .loop_bridge_idx = openai_mod.resolveLoopBridgeIdx(req.loop_bridge),
+     });
+ 
+     var turn: turn_mod.EngineTurn = undefined;
+diff --git a/src/server/turn.zig b/src/server/turn.zig
+index 3de4a19..f79f4cf 100644
+--- a/src/server/turn.zig
++++ b/src/server/turn.zig
+@@ -35,6 +35,9 @@ pub const RequestBuildOpts = struct {
+     guided_json_schema: ?[]const u8 = null,
+     guided_frame: grammar_mod.Frame = .plain,
+     vision: ?generation_mod.VisionData = null,
++    loop_passes: u8 = 1,
++    loop_bypass_toks: u32 = 0,
++    loop_bridge_idx: u8 = 0,
+ };
+ 
+ pub fn buildRequestConfig(state: *const ServerState, server_config: ServerConfig, opts: RequestBuildOpts) engine.RequestConfig {
+@@ -58,6 +61,9 @@ pub fn buildRequestConfig(state: *const ServerState, server_config: ServerConfig
+         .guided_json_schema = opts.guided_json_schema,
+         .guided_frame = opts.guided_frame,
+         .vision = opts.vision,
++        .loop_passes = opts.loop_passes,
++        .loop_bypass_toks = opts.loop_bypass_toks,
++        .loop_bridge_idx = opts.loop_bridge_idx,
+     };
+ }
+ 

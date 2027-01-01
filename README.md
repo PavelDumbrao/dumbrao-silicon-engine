@@ -1,18 +1,18 @@
-# Dumbrao Silicon Engine (`DSE v6.0`)
+# Dumbrao Silicon Engine (`DSE v6.1`)
 
 > **Sovereign Local AI-OS & Self-Absorbing Council Stack on a Single 14" MacBook Pro M2 Max 64 GB (`applegpu_g14s`, no NAX, `0.0 MB` NVMe swap):**  
-> Running a `21.1 GiB` `Qwen4-35B-A3B` (`dmlx-Mixed v4` + `DFlash2-Pavel-v2` + Native Zig/Metal `Loop-DFlash2` `T=2` 56L + **3-Bridge `46-FP32` Specialist Registry** [`default` / `icpc_hard` / `critic`] + **`SPROUT v4.0`** Differential Oracle & AST Mutation-Kill Gate + **Live Self-Absorbing `/dse/council/solve`** + `502K` `7/8` Needle @ `26.41 GiB`) AND a `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`2.9×` over stock).  
-> **World Benchmarks (`408` tasks, `0` swap):** `HumanEval+ 88.41% @ 139.1 t/s`, `HumanEvalFix 95.73%`, **`LiveCodeBench v6 Fresh 31.25% → 50.00%` (`+15` tasks, McNemar `p = 0.00006`!)**.  
+> Running a `21.1 GiB` `Qwen4-35B-A3B` (`dmlx-Mixed v4` + `DFlash2-Pavel-v2` + Native Zig/Metal `Loop-DFlash2` `T=2` 56L + **Native `0 ms` 3-Bridge `46-FP32` Hot-Swap** [`default` / `icpc_hard` / `critic` simultaneously in RAM] + **`SPROUT v5.1` Hybrid Multi-Bridge** + **Live Self-Absorbing `/dse/council/solve`** + **`autopilot.py` Circuit Breaker** + `502K` `7/8` Needle @ `26.41 GiB`) AND a `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`2.9×` over stock).  
+> **World Benchmarks (`408` tasks, `0` swap):** `HumanEval+ 88.41% @ 139.1 t/s`, `HumanEvalFix 95.73%`, **`LiveCodeBench v6 Fresh 31.25% → 51.25%` (`41/80`, `Med 72.0%`, `0` regressions `b01=16/b10=0`, McNemar `p = 0.00003`!, `p50=22.2s`, 3-way local union `50/80 = 62.5%`)**.  
 > **One-Shot Sealed Blind `QG8 (50)` Certification:** **`45/50 (90.0%)` `T=2 default` (`code_hard 9/10`)**, **`44/50 (88.0%)` `T=2 I4` (`security_adv 7/10 #1`)**, **`43/50 (86.0%)` `T=1`** (`0` CJK, `0.0 MB` swap).
 
 [![Platform](https://img.shields.io/badge/Apple%20Silicon-M2%20Max%2064GB%20(Apple8)-black?logo=apple)]()
 [![Zero Swap](https://img.shields.io/badge/NVMe%20Swap%20Delta-0.0%20MB%20Verified-brightgreen)]()
-[![Blind QG8](https://img.shields.io/badge/One--Shot%20Blind%20QG8-45%2F50%20(90.0%25%20GO%20v6.0)-blue)]()
-[![LCB v6 Fresh](https://img.shields.io/badge/LiveCodeBench%20v6%20Fresh-50.0%25%20(SPROUT%20v4.0%20p%3D0.00006)-purple)]()
+[![Blind QG8](https://img.shields.io/badge/One--Shot%20Blind%20QG8-45%2F50%20(90.0%25)-blue)]()
+[![LCB v6 Fresh](https://img.shields.io/badge/LiveCodeBench%20v6%20Fresh-51.25%25%20(SPROUT%20v5.1%20p%3D0.00003)-purple)]()
+[![0ms Multi-Bridge](https://img.shields.io/badge/Multi--Bridge%20Hot--Swap-0%20ms%20(3x49MB%20FP32)-orange)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Clean-Room OSS](https://img.shields.io/badge/Weights%20%26%20Secrets-0%20Committed%20(gitleaks%20clean)-success)]()
 
-**[🇷🇺 Русская версия README (README_RU.md)](README_RU.md)** · **[PRE-10 & Blind `QG8` Report (LAB_24)](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)** · **[Phase 23 & Blind `QG7` (LAB_23)](docs/LAB_23_PHASE23_QG7_BLIND.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Apple8 Metal Physics](docs/APPLE8_METAL_PHYSICS.md)** · **[Complete Benchmarks](docs/BENCHMARKS_COMPLETE.md)** · **[KEEP / KILL Ledger](docs/LEDGER_KEEP_KILL.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
+**[🇷🇺 Русская версия README (README_RU.md)](README_RU.md)** · **[`DSE v6.1` Multi-Bridge & `SPROUT v5.1` (LAB_25)](docs/LAB_25_DSE61_MULTIBRIDGE_SPROUT_V51.md)** · **[PRE-10 & Blind `QG8` (LAB_24)](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)** · **[Phase 23 & Blind `QG7` (LAB_23)](docs/LAB_23_PHASE23_QG7_BLIND.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[KEEP / KILL Ledger](docs/LEDGER_KEEP_KILL.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
 
 ---
 

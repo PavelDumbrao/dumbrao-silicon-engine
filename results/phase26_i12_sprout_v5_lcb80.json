@@ -1,0 +1,44 @@
+{
+  "timestamp_msk": "2027-01-01 02:50:06 MSK",
+  "benchmark": "LiveCodeBench v6 Fresh (80, 0 hidden-test leakage)",
+  "engine": "dmlx v6.1 0-ms Multi-Bridge (T=1 + default alesha_v3 + icpc_hard I4 + critic I6)",
+  "passed": 40,
+  "total": 80,
+  "pct": 50.0,
+  "by_difficulty": {
+    "easy": {
+      "passed": 18,
+      "total": 18,
+      "pct": 100.0
+    },
+    "hard": {
+      "passed": 7,
+      "total": 37,
+      "pct": 18.9
+    },
+    "medium": {
+      "passed": 15,
+      "total": 25,
+      "pct": 60.0
+    }
+  },
+  "by_chosen_branch": {
+    "B1_T1_fast": "22/26",
+    "B2_T2_default": "8/13",
+    "B3_T2_icpc_hard": "6/7",
+    "B4_T1_think": "4/5",
+    "FALLBACK_B3": "0/29"
+  },
+  "p50_wall_s": 49.18,
+  "mean_wall_s": 59.85,
+  "cjk": 0,
+  "swap_delta_mb": 0.0,
+  "total_wall_s": 4824.4,
+  "mcnemar_vs_t1_25_80": {
+    "b01_improved": 16,
+    "b10_regressed": 1,
+    "net_delta": 15,
+    "p_exact": 0.00027
+  },
+  "mcnemar_vs_sprout_v4_40_80": null
+}

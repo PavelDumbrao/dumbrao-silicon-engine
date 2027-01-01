@@ -1,0 +1,66 @@
+{
+  "timestamp_msk": "2027-01-01 04:01:35 MSK",
+  "benchmark": "LiveCodeBench v6 Fresh (80, 0 hidden-test leakage)",
+  "engine": "Live DSE v6.1 (:11435) SPROUT v5.1 Hybrid (Boundary Fuzzer + Surgical I4 + 2048-Think Multi-Bridge + I6 Critic)",
+  "passed": 41,
+  "total": 80,
+  "pct": 51.25,
+  "by_difficulty": {
+    "easy": {
+      "passed": 16,
+      "total": 18,
+      "pct": 88.9
+    },
+    "hard": {
+      "passed": 7,
+      "total": 37,
+      "pct": 18.9
+    },
+    "medium": {
+      "passed": 18,
+      "total": 25,
+      "pct": 72.0
+    }
+  },
+  "by_chosen_branch": {
+    "B12_CONSENSUS_CRIT_OK": "22/24",
+    "B12_CONSENSUS_KEEP": "0/1",
+    "B1_T1_PUB_WIN": "3/3",
+    "B2_T2_PUB_WIN": "1/3",
+    "B3_I4_SURGICAL_PATCH": "2/4",
+    "B4_T1_THINK_2048": "7/11",
+    "B5_I4_THINK_2048": "2/8",
+    "B6_ALESHA_THINK_REPAIR": "2/3",
+    "B6_UNRESOLVED": "0/21",
+    "B_CRIT_I4_RESCUE": "1/1",
+    "B_SINGLE_I4_UPGRADE": "1/1"
+  },
+  "p50_wall_s": 22.21,
+  "mean_wall_s": 51.25,
+  "cjk": 0,
+  "swap_delta_mb": 0.0,
+  "total_wall_s": 4147.7,
+  "mcnemar_vs_t1_25_80": {
+    "b01_improved": 16,
+    "b10_regressed": 0,
+    "net_delta": 16,
+    "p_exact": 3e-05
+  },
+  "mcnemar_vs_sprout_v4_40_80": {
+    "b01_improved": 6,
+    "b10_regressed": 5,
+    "net_delta": 1,
+    "p_exact": 1.0
+  },
+  "mcnemar_vs_sprout_v5_40_80": {
+    "b01_improved": 6,
+    "b10_regressed": 5,
+    "net_delta": 1,
+    "p_exact": 1.0
+  },
+  "oracle_union_v4_v5_v51": {
+    "passed": 50,
+    "total": 80,
+    "pct": 62.5
+  }
+}
