@@ -58,6 +58,7 @@ try:
     from dse_v2 import flywheel_telemetry as _flywheel
     from dse_v2 import council_ask as _council_ask
     from dse_v2 import autopilot as _autopilot
+    from dse_v2 import sprout_v52_api as _sprout_v52
 except Exception:
     _office_pack = None
     _engram = None
@@ -69,6 +70,7 @@ except Exception:
     _flywheel = None
     _council_ask = None
     _autopilot = None
+    _sprout_v52 = None
 
 QWEN4_MODEL_KEY = "Qwen4-35B-A3B-Unbound-Mixed48-ple3b-mtpRU"
 DFLASH2_PAVEL_V1_DIR = str(HOME / "01-AI-Office" / "Models" / "omlx-models" / "Qwen4-35B-A3B-Dflash2-Pavel-v1")
@@ -104,7 +106,7 @@ QWEN4_LOOP_BRIDGE_FILE = (
     if Path(_active_bridge_entry["file"]).exists()
     else _active_bridge_entry["fallback"]
 )
-DSE_VERSION = "dumbrao-silicon-engine-v6.1"
+DSE_VERSION = "dumbrao-silicon-engine-v6.2"
 QWEN4_LOOP_BRIDGES_SPEC = ",".join(
     f"{role}:{entry['file']}"
     for role, entry in QWEN4_LOOP_BRIDGE_REGISTRY.items()
@@ -1808,6 +1810,12 @@ class DSEHandler(BaseHTTPRequestHandler):
                 return
             self._send_json(200, _autopilot.get_autopilot_status())
             return
+        if path == "/dse/sprout/capabilities":
+            if _sprout_v52 is None:
+                self._send_json(503, {"ok": False, "error": "sprout_v52_api unavailable"})
+                return
+            self._send_json(200, {**_sprout_v52.SPROUT_CAPABILITIES, "engine": DSE_VERSION, "hot_swap_0ms": bool(QWEN4_LOOP_BRIDGES_SPEC)})
+            return
         if path == "/dse/metrics":
             rows = []
             if METRICS_FILE.exists():
@@ -1928,6 +1936,29 @@ class DSEHandler(BaseHTTPRequestHandler):
                 return st, obj, extra
 
             try:
+                if _sprout_v52 is not None and _sprout_v52.should_route_to_v52(payload):
+                    res = _sprout_v52.solve_sprout_v52_http(payload, _sprout_exec)
+                    if _flywheel is not None:
+                        try:
+                            _flywheel.record_event(
+                                kind="sprout_v52_rescue" if res.get("repaired_by_sprout") else "sprout_v52_solve",
+                                model=str((payload.get("request") or {}).get("model") or "dumbrao-loop"),
+                                profile="fast",
+                                loop_passes=2 if res.get("repaired_by_loop_t2") else 1,
+                                wall_ms=float(res.get("wall_ms") or 0.0),
+                                ok=bool(res.get("ok")),
+                                extra={
+                                    "mode_used": res.get("mode_used"),
+                                    "winning_branch": res.get("winning_branch"),
+                                    "oracle_agreed": bool((res.get("verification") or {}).get("oracle_agreed")),
+                                    "total_branches": int(res.get("total_branches") or 0),
+                                },
+                            )
+                        except Exception:
+                            pass
+                    self._send_json(200, res)
+                    return
+
                 res = _sprout_agent.sprout_solve(payload, _sprout_exec)
                 if _flywheel is not None:
                     try:

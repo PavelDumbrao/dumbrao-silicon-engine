@@ -1,11 +1,11 @@
-# Dumbrao Silicon Engine (`DSE v6.1`) — Русская документация
+# Dumbrao Silicon Engine (`DSE v6.2`) — Русская документация
 
 > **Суверенный локальный AI-OS и самообучающийся стек с Научным Советом на одном 14" MacBook Pro M2 Max 64 GB (`applegpu_g14s`, без NAX, `0.0 MB` свопа на NVMe):**  
-> `Qwen4-35B-A3B` (`21.1 GiB` RAM, `dmlx-Mixed v4` + `DFlash2-Pavel-v2` + нативный Zig/Metal `Loop-DFlash2` `T=2` 56L + **нативный `0 мс` хот-свап 3 `49 МБ` FP32-мостов в RAM** [`default` / `icpc_hard` / `critic`] + **`SPROUT v5.1` Hybrid Multi-Bridge** + живой **`/dse/council/solve`** + **`autopilot.py` Circuit Breaker** + `502K` `7/8` игл при `26.41 GiB`) И `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`×2.9` к стоку).  
-> **Мировые бенчмарки (`408` задач, `0` свопа):** `HumanEval+ 88.41% @ 139.1 t/s`, `HumanEvalFix 95.73%`, **`LiveCodeBench v6 Fresh 31.25% → 51.25%` (`41/80`, `Med 72.0%`, `0` регрессий `b01=16/b10=0`, McNemar `p = 0.00003`!, `p50=22.2 с`, локальный 3-way союз `50/80 = 62.5%`)**.  
+> `Qwen4-35B-A3B` (`21.1 GiB` RAM, `dmlx-Mixed v4` + `DFlash2-Pavel-v2` + нативный Zig/Metal `Loop-DFlash2` `T=2` 56L + **нативный `0 мс` хот-свап 3 `49 МБ` FP32-мостов в RAM** [`default` / `icpc_hard` / `critic`] + **`SPROUT v5.2` с 5-замковым Universal Small-N Oracle и Stress-TLE** [`POST /dse/sprout/solve`, `GET /dse/sprout/capabilities`] + живой **`/dse/council/solve`** + **`autopilot.py` Circuit Breaker** + `502K` `7/8` игл при `26.41 GiB`) И `552B` `DeepSeek-V4.1` @ `34.5 tok/s` (`×2.9` к стоку).  
+> **Мировые бенчмарки (`444` задачи, `0` свопа):** `HumanEval+ 88.41% @ 139.1 t/s`, `HumanEvalFix 95.73%`, **`LiveCodeBench v6 Fresh 31.25% → 56.25%` (`45/80`, `Med 76.0%`, `Hard 29.7% [×5.5!]`, `0` регрессий `b01=20/b10=0`, McNemar `p = 1.9e-6`!, 4-way союз `52/80 = 65.0%`)**, и **Out-of-Sample контроль `DEV-UNSEEN-36` `36.1% → 58.33%` (`21/36`, `Med 81.2%`, `Hard 40.0%`, `3/3` ремонтов Оракула PASS `0% harm`, `p = 0.00781`)**.  
 > **ONE-SHOT запечатанный слепой `QG8 (50)`:** **`45/50 (90.0%)` `T=2 default` (`code_hard 9/10`)**, **`44/50 (88.0%)` `T=2 I4` (`security_adv 7/10 #1`)**, **`43/50 (86.0%)` `T=1`** (`0` CJK, `0.0 MB` свопа).
 
-**[🇬🇧 English README](README.md)** · **[`DSE v6.1` Multi-Bridge & `SPROUT v5.1` (LAB_25)](docs/LAB_25_DSE61_MULTIBRIDGE_SPROUT_V51.md)** · **[Отчёт PRE-10 и `QG8` (LAB_24)](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)** · **[Отчёт Фазы 23 и `QG7` (LAB_23)](docs/LAB_23_PHASE23_QG7_BLIND.md)** · **[Архитектура](docs/ARCHITECTURE.md)** · **[Журнал KEEP / KILL](docs/LEDGER_KEEP_KILL.md)** · **[Воспроизведение](docs/REPRODUCIBILITY.md)**
+**[🇬🇧 English README](README.md)** · **[`DSE v6.2` `SPROUT v5.2` & Universal Oracle (LAB_26)](docs/LAB_26_DSE62_SPROUT_V52_UNIVERSAL_ORACLE.md)** · **[`DSE v6.1` Multi-Bridge (LAB_25)](docs/LAB_25_DSE61_MULTIBRIDGE_SPROUT_V51.md)** · **[Отчёт PRE-10 и `QG8` (LAB_24)](docs/LAB_24_PRE10_SELF_ABSORBING_COUNCIL.md)** · **[Архитектура](docs/ARCHITECTURE.md)** · **[Журнал KEEP / KILL](docs/LEDGER_KEEP_KILL.md)** · **[Воспроизведение](docs/REPRODUCIBILITY.md)**
 
 ---
 
